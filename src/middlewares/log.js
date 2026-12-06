@@ -1,10 +1,7 @@
-
 export function registrarLog(req, res, next) {
-  res.once('finish', () => {
-    const rota = req.route?.path
-      ? `${req.baseUrl}${req.route.path}`
-      : 'rota não identificada';
+  const rota = req.path;
 
+  res.once('finish', () => {
     console.info(`${req.method} ${rota} - ${res.statusCode}`);
   });
 
