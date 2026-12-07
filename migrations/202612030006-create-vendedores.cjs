@@ -11,7 +11,11 @@ module.exports = {
         onUpdate: 'CASCADE',
         onDelete: 'RESTRICT',
       },
-      nome_loja: { type: Sequelize.STRING(150), allowNull: false },
+      nome_loja: {
+        type: Sequelize.STRING(150),
+        allowNull: false,
+        unique: true,
+      },
       cnpj: { type: Sequelize.STRING(14), allowNull: false, unique: true },
     });
   },
