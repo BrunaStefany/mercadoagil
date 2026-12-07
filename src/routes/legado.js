@@ -24,6 +24,30 @@ const parametrosSchema = z.object({
   ),
 });
 
+const idCorpoSchema = z.union([
+  z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  parametrosSchema.shape.id,
+], {
+  error: 'Informe um ID inteiro maior que zero.',
+});
+
+const cadastroProdutoSchema = corpoSchema.extend({
+  vendedorId: idCorpoSchema,
+});
+
+const atualizacaoProdutoSchema = corpoSchema.extend({
+  vendedorId: idCorpoSchema.optional(),
+});
+
+const pedidoSchema = corpoSchema.extend({
+  clienteId: idCorpoSchema,
+  itens: z.array(
+    z.object({
+      produtoId: idCorpoSchema,
+    }).passthrough()
+  ).min(1, 'O pedido precisa ter pelo menos um item.'),
+});
+
 const recursos = {
   clientes: {
     listar: 'listarClientes',
@@ -71,10 +95,18 @@ export function criarRotasLegado(marketplace) {
     const router = Router();
     const controlador = criarControladorCadastro(marketplace, recurso);
 
+    const validarCriacao = nome === 'produtos'
+      ? validar(cadastroProdutoSchema)
+      : validarCorpo;
+
+    const validarAtualizacao = nome === 'produtos'
+      ? validar(atualizacaoProdutoSchema)
+      : validarCorpo;
+
     router.get('/', controlador.listar);
-    router.post('/', validarCorpo, controlador.criar);
+    router.post('/', validarCriacao, controlador.criar);
     router.get('/:id', validarId, controlador.obter);
-    router.put('/:id', validarId, validarCorpo, controlador.atualizar);
+    router.put('/:id', validarId, validarAtualizacao, controlador.atualizar);
     router.delete('/:id', validarId, controlador.excluir);
     router.use(metodoNaoPermitido);
 
@@ -85,7 +117,7 @@ export function criarRotasLegado(marketplace) {
   const controladorPedidos = criarControladorPedidos(marketplace);
 
   pedidos.get('/', controladorPedidos.listar);
-  pedidos.post('/', validarCorpo, controladorPedidos.criar);
+  pedidos.post('/', validar(pedidoSchema), controladorPedidos.criar);
   pedidos.use(metodoNaoPermitido);
 
   rotas.use('/pedidos', pedidos);

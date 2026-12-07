@@ -70,7 +70,7 @@ test('Middlewares da API', async (t) => {
     assert.equal(resposta.status, 200);
 
     assert.ok(log.mock.calls.some(({ arguments: args }) =>
-      args[0] === 'GET /api/produtos/1 - 200'
+      args[0] === 'GET /api/produtos/:id - 200'
     ));
 
     assert.ok(log.mock.calls.every(({ arguments: args }) =>
@@ -129,6 +129,93 @@ test('Middlewares da API', async (t) => {
 
     assert.equal(verificacao.status, 200);
     await verificacao.json();
+  });
+
+    const idInvalido = { toString: null, valueOf: null };
+
+  const casosInvalidos = [
+    {
+      nome: 'Rejeita vendedorId inválido no cadastro',
+      metodo: 'POST',
+      rota: '/api/produtos',
+      corpo: { vendedorId: idInvalido },
+    },
+    {
+      nome: 'Rejeita vendedorId inválido na atualização',
+      metodo: 'PUT',
+      rota: '/api/produtos/1',
+      corpo: { vendedorId: idInvalido },
+    },
+    {
+      nome: 'Rejeita clienteId inválido no pedido',
+      metodo: 'POST',
+      rota: '/api/pedidos',
+      corpo: { clienteId: idInvalido },
+    },
+    {
+      nome: 'Rejeita produtoId inválido no item do pedido',
+      metodo: 'POST',
+      rota: '/api/pedidos',
+      corpo: {
+        clienteId: 1,
+        itens: [
+          { produtoId: idInvalido, quantidade: 1 },
+        ],
+      },
+    },
+  ];
+
+  for (const caso of casosInvalidos) {
+    await t.test(caso.nome, async () => {
+      const resposta = await fetch(`${url}${caso.rota}`, {
+        method: caso.metodo,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(caso.corpo),
+      });
+
+      const dados = await resposta.json();
+
+      assert.equal(resposta.status, 400);
+      assert.equal(dados.ok, false);
+      assert.ok(dados.erros.length > 0);
+    });
+  }
+
+  await t.test('Oculta dados sensíveis no caminho da URL', async (contexto) => {
+    const log = contexto.mock.method(console, 'info', () => {});
+    const valorSensivel = 'token-ficticio-teste';
+
+    const resposta = await fetch(
+      `${url}/api/produtos/${valorSensivel}`
+    );
+
+    await resposta.json();
+
+    assert.equal(resposta.status, 400);
+
+    assert.ok(log.mock.calls.some(({ arguments: args }) =>
+      args[0] === 'GET /api/produtos/:id - 400'
+    ));
+
+    assert.ok(log.mock.calls.every(({ arguments: args }) =>
+      !args.join(' ').includes(valorSensivel)
+    ));
+  });
+
+  await t.test('Rejeita corpo acima do limite permitido', async () => {
+    const resposta = await fetch(`${url}/api/clientes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        nome: 'a'.repeat(1024 * 1024 + 1),
+      }),
+    });
+
+    const dados = await resposta.json();
+
+    assert.equal(resposta.status, 413);
+    assert.equal(dados.ok, false);
+    assert.ok(dados.erros.length > 0);
   });
 
   await t.test('Servidor continua funcionando após erros', async () => {
