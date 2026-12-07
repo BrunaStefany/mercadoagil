@@ -125,7 +125,7 @@ Consideram **somente pedidos confirmados**: faturamento total, quantidade de ped
 
 ### Entidades, Chaves e Cardinalidades
 
-O banco de dados relacional do **MercadoÁgil 2.0** é composto por **9 tabelas** normalizadas:
+O banco de dados relacional do **MercadoÁgil 2.0** é composto por **10 tabelas** normalizadas:
 
 * **Relações 1:1 (Um-para-Um):**
   * `usuarios` (1) — (1) `clientes`: Cada conta de acesso pode possuir um perfil de cliente (`clientes.usuario_id` FK).
