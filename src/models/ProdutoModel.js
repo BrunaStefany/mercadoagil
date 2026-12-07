@@ -5,7 +5,7 @@ export const ProdutoModel = sequelize.define(
   'Produto',
   {
     id: {
-      type: DataTypes.INTEGER,
+      type: DataTypes.BIGINT,
       autoIncrement: true,
       primaryKey: true,
     },
@@ -23,11 +23,11 @@ export const ProdutoModel = sequelize.define(
       defaultValue: 0,
     },
     categoria_id: {
-      type: DataTypes.INTEGER,
+      type: DataTypes.BIGINT,
       allowNull: false,
     },
     vendedor_id: {
-      type: DataTypes.INTEGER,
+      type: DataTypes.BIGINT,
       allowNull: false,
     },
   },

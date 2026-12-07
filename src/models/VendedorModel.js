@@ -5,13 +5,13 @@ export const VendedorModel = sequelize.define(
   'Vendedor',
   {
     id: {
-      type: DataTypes.INTEGER,
+      type: DataTypes.BIGINT,
       autoIncrement: true,
       primaryKey: true,
     },
     usuario_id: {
-      type: DataTypes.INTEGER,
-      allowNull: true,
+      type: DataTypes.BIGINT,
+      allowNull: false,
     },
     nome_loja: {
       type: DataTypes.STRING,
