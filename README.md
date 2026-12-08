@@ -44,6 +44,41 @@ npm test
 4. `4` (Ver resumo): o total deve ser **R$ 193,00**.
 5. `5` (Confirmar pedido), `0` para voltar, `6` (Relatórios), `1` (Exibir relatório completo).
 
+## Banco de dados local — MercadoÁgil 2.0
+
+Copie o arquivo `.env.example` para `.env` e configure
+DATABASE_URL e SEED_PASSWORD.
+
+Instale as dependências:
+
+```bash
+npm ci
+```
+
+Inicie o banco local:
+
+```bash
+npm run db:start
+```
+
+Em outro terminal, execute:
+
+```bash
+npm run db:migrate
+npm run db:seed
+```
+
+Execute os seeders apenas uma vez em um banco vazio.
+Utilize uma senha exclusiva para os dados de demonstração.
+
+Não versione o arquivo .env nem a pasta pgdata.
+
+Para executar os testes:
+
+```bash
+npm test
+```
+
 ## Regras de negócio
 
 ### Estoque: tudo ou nada
