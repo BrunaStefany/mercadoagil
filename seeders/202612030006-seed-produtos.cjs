@@ -2,6 +2,9 @@
 
 module.exports = {
   async up(queryInterface) {
+    const categoriasEsperadas = ['eletronicos', 'livros', 'alimentos'];
+    const vendedoresEsperados = ['TechBahia', 'Livraria Sol', 'Vendedor 3'];
+
     const [categorias] = await queryInterface.sequelize.query(
       "SELECT id, nome FROM categorias WHERE nome IN ('eletronicos', 'livros', 'alimentos') ORDER BY id ASC;"
     );
@@ -9,17 +12,31 @@ module.exports = {
       "SELECT id, nome_loja FROM vendedores WHERE nome_loja IN ('TechBahia', 'Livraria Sol', 'Vendedor 3') ORDER BY id ASC;"
     );
 
-    if (!categorias.length || !vendedores.length) {
-      throw new Error('Categorias ou vendedores não encontrados antes de rodar o seeder de produtos.');
+    const mapaCategorias = Object.fromEntries(categorias.map((c) => [c.nome, c.id]));
+    const categoriasAusentes = categoriasEsperadas.filter((nome) => !mapaCategorias[nome]);
+
+    if (categoriasAusentes.length > 0) {
+      throw new Error(
+        `Categorias obrigatórias não encontradas antes de rodar o seeder de produtos: ${categoriasAusentes.join(', ')}.`
+      );
     }
 
-    const eletronicos = categorias.find((c) => c.nome === 'eletronicos')?.id || categorias[0].id;
-    const livros = categorias.find((c) => c.nome === 'livros')?.id || categorias[0].id;
-    const alimentos = categorias.find((c) => c.nome === 'alimentos')?.id || categorias[0].id;
+    const mapaVendedores = Object.fromEntries(vendedores.map((v) => [v.nome_loja, v.id]));
+    const vendedoresAusentes = vendedoresEsperados.filter((nomeLoja) => !mapaVendedores[nomeLoja]);
 
-    const techBahia = vendedores.find((v) => v.nome_loja === 'TechBahia')?.id || vendedores[0].id;
-    const livrariaSol = vendedores.find((v) => v.nome_loja === 'Livraria Sol')?.id || vendedores[0].id;
-    const vendedor3 = vendedores.find((v) => v.nome_loja === 'Vendedor 3')?.id || vendedores[0].id;
+    if (vendedoresAusentes.length > 0) {
+      throw new Error(
+        `Vendedores obrigatórios não encontrados antes de rodar o seeder de produtos: ${vendedoresAusentes.join(', ')}.`
+      );
+    }
+
+    const eletronicos = mapaCategorias.eletronicos;
+    const livros = mapaCategorias.livros;
+    const alimentos = mapaCategorias.alimentos;
+
+    const techBahia = mapaVendedores.TechBahia;
+    const livrariaSol = mapaVendedores['Livraria Sol'];
+    const vendedor3 = mapaVendedores['Vendedor 3'];
 
     await queryInterface.bulkInsert(
       'produtos',
