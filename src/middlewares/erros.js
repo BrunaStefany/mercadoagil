@@ -10,6 +10,16 @@ export function tratarErros(erro, req, res, next) {
     return next(erro);
   }
 
+  if (
+    erro instanceof URIError &&
+    (erro.status === 400 || erro.statusCode === 400)
+  ) {
+    return res.status(400).json({
+      ok: false,
+      erros: ['A URL contém uma codificação inválida.'],
+    });
+  }
+
   if (erro.type === 'entity.parse.failed') {
     return res.status(400).json({
       ok: false,

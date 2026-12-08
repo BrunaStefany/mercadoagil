@@ -218,6 +218,22 @@ test('Middlewares da API', async (t) => {
     assert.ok(dados.erros.length > 0);
   });
 
+  await t.test('Rejeita URLs com codificação inválida', async () => {
+    const caminhosInvalidos = ['%ZZ', '%', '%E0%A4%A'];
+
+    for (const caminho of caminhosInvalidos) {
+      const resposta = await fetch(
+        `${url}/api/produtos/${caminho}`
+      );
+
+      const dados = await resposta.json();
+
+      assert.equal(resposta.status, 400);
+      assert.equal(dados.ok, false);
+      assert.ok(dados.erros.length > 0);
+    }
+  });
+
   await t.test('Servidor continua funcionando após erros', async () => {
     const resposta = await fetch(url);
 
