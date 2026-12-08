@@ -10,7 +10,7 @@ export const ProdutoModel = sequelize.define(
       primaryKey: true,
     },
     nome: {
-      type: DataTypes.STRING,
+      type: DataTypes.STRING(150),
       allowNull: false,
     },
     preco: {

@@ -6,5 +6,5 @@ export const UsuarioModel = sequelize.define('Usuario', {
   email: { type: DataTypes.STRING(255), allowNull: false, unique: true },
   senha_hash: { type: DataTypes.STRING(255), allowNull: false },
   papel: { type: DataTypes.STRING(20), allowNull: false },
-  criado_em: { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
+  criado_em: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW },
 }, { tableName: 'usuarios', timestamps: false });

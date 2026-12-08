@@ -10,19 +10,19 @@ export const CategoriaModel = sequelize.define(
       primaryKey: true,
     },
     nome: {
-      type: DataTypes.STRING,
+      type: DataTypes.STRING(50),
       allowNull: false,
       unique: true,
     },
     aliquota: {
       type: DataTypes.DECIMAL(5, 2),
       allowNull: false,
-      defaultValue: 0,
+
     },
     comissao: {
       type: DataTypes.DECIMAL(5, 2),
       allowNull: false,
-      defaultValue: 0,
+
     },
   },
   {

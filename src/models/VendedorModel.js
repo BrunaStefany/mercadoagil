@@ -14,7 +14,7 @@ export const VendedorModel = sequelize.define(
       allowNull: false,
     },
     nome_loja: {
-      type: DataTypes.STRING,
+      type: DataTypes.STRING(150),
       allowNull: false,
       unique: true,
     },
