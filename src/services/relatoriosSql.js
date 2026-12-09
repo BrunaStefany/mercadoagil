@@ -3,15 +3,17 @@ import { sequelize } from '../models/index.js';
 
 const CTE = `
   WITH itens_confirmados AS (
-    SELECT i.pedido_id, i.produto_id, i.vendedor_id, i.categoria_id, i.quantidade,
+    SELECT i.pedido_id, i.produto_id, pr.vendedor_id, pr.categoria_id, i.quantidade,
            ROUND(i.quantidade * i.preco_unitario::numeric, 2) AS bruto,
-           ROUND(ROUND(i.quantidade * i.preco_unitario::numeric, 2) * i.comissao::numeric, 2) AS comissao
+           ROUND(ROUND(i.quantidade * i.preco_unitario::numeric, 2) * c.comissao::numeric / 100, 2) AS comissao
     FROM itens_pedido i
     JOIN pedidos p ON p.id = i.pedido_id
+    JOIN produtos pr ON pr.id = i.produto_id
+    JOIN categorias c ON c.id = pr.categoria_id
     WHERE p.status = 'confirmado'
       AND (:inicio::date IS NULL OR p.criado_em >= :inicio::date)
       AND (:fim::date IS NULL OR p.criado_em < :fim::date + 1)
-      AND (:vendedorId::int IS NULL OR i.vendedor_id = :vendedorId::int)
+      AND (:vendedorId::bigint IS NULL OR pr.vendedor_id = :vendedorId::bigint)
   )`;
 
 const num = (v) => Number(v ?? 0);
@@ -23,9 +25,12 @@ async function resumo(r) {
   const sql = r.vendedorId
     ? `${CTE}
        SELECT COALESCE(SUM(bruto), 0) AS faturamento,
-              COUNT(DISTINCT pedido_id) AS quantidade
+              COUNT(DISTINCT pedido_id) AS quantidade,
+COALESCE(ROUND(SUM(bruto) / NULLIF(COUNT(DISTINCT pedido_id), 0), 2), 0) AS ticket_medio
        FROM itens_confirmados`
-    : `SELECT COALESCE(SUM(p.total), 0) AS faturamento, COUNT(*) AS quantidade
+    : `SELECT COALESCE(SUM(p.total), 0) AS faturamento,
+          COUNT(*) AS quantidade,
+          COALESCE(ROUND(AVG(p.total), 2), 0) AS ticket_medio
        FROM pedidos p
        WHERE p.status = 'confirmado'
          AND (:inicio::date IS NULL OR p.criado_em >= :inicio::date)
@@ -36,7 +41,7 @@ async function resumo(r) {
   return {
     faturamento,
     quantidade,
-    ticketMedio: quantidade ? Math.round((faturamento / quantidade) * 100) / 100 : 0,
+    ticketMedio: num(row.ticket_medio),
   };
 }
 
@@ -54,13 +59,13 @@ async function porCategoria(r) {
 async function repasse(r) {
   const rows = await run(
     `${CTE}
-     SELECT v.id, v.cnpj, v.nome,
+     SELECT v.id, v.cnpj, v.nome_loja AS nome,
             SUM(ic.bruto) AS bruto,
             SUM(ic.comissao) AS comissao,
             SUM(ic.bruto) - SUM(ic.comissao) AS repasse
      FROM itens_confirmados ic
      JOIN vendedores v ON v.id = ic.vendedor_id
-     GROUP BY v.id, v.cnpj, v.nome
+     GROUP BY v.id, v.cnpj, v.nome_loja
      ORDER BY repasse DESC`, r);
   return rows.map((x) => ({
     id: x.id, cnpj: x.cnpj, nome: x.nome,
@@ -82,19 +87,22 @@ async function top3(r) {
   }));
 }
 
-export async function consultar(filtros, usuario) {
-  let vendedorId = filtros.vendedorId ?? null;
-
-  if (usuario.papel === 'vendedor') {
-    if (vendedorId && Number(vendedorId) !== Number(usuario.vendedorId)) {
-      const erro = new Error('Vendedor não pode consultar relatório de outro vendedor');
-      erro.status = 403;
-      throw erro;
-    }
-    vendedorId = usuario.vendedorId;
+function prepararFiltrosAdmin(filtros, usuario) {
+  if (usuario?.papel !== 'admin') {
+    const erro = new Error('Acesso não permitido');
+    erro.status = 403;
+    throw erro;
   }
 
-  const r = { inicio: filtros.inicio ?? null, fim: filtros.fim ?? null, vendedorId };
+  return {
+    inicio: filtros.inicio ?? null,
+    fim: filtros.fim ?? null,
+    vendedorId: filtros.vendedorId ?? null,
+  };
+}
+
+export async function consultar(filtros, usuario) {
+  const r = prepararFiltrosAdmin(filtros, usuario);
 
   const [res, categorias, repasses, top] = await Promise.all([
     resumo(r), porCategoria(r), repasse(r), top3(r),
@@ -102,7 +110,40 @@ export async function consultar(filtros, usuario) {
   return { ...res, porCategoria: categorias, repassePorVendedor: repasses, top3: top };
 }
 
+export async function consultarFaturamento(filtros, usuario) {
+  return resumo(prepararFiltrosAdmin(filtros, usuario));
+}
+
+export async function consultarPorCategoria(filtros, usuario) {
+  return porCategoria(prepararFiltrosAdmin(filtros, usuario));
+}
+
+export async function consultarTopProdutos(filtros, usuario) {
+  return top3(prepararFiltrosAdmin(filtros, usuario));
+}
+
 export async function consultarRepasse(filtros, usuario) {
-  const { repassePorVendedor } = await consultar(filtros, usuario);
-  return repassePorVendedor;
+  if (!['admin', 'vendedor'].includes(usuario?.papel)) {
+    const erro = new Error('Acesso não permitido');
+    erro.status = 403;
+    throw erro;
+  }
+
+  let vendedorId = filtros.vendedorId ?? null;
+
+  if (usuario.papel === 'vendedor') {
+    if (!usuario.vendedorId || (vendedorId !== null && String(vendedorId) !== String(usuario.vendedorId))) {
+      const erro = new Error('Vendedor não pode consultar relatório de outro vendedor');
+      erro.status = 403;
+      throw erro;
+    }
+
+    vendedorId = usuario.vendedorId;
+  }
+
+  return repasse({
+    inicio: filtros.inicio ?? null,
+    fim: filtros.fim ?? null,
+    vendedorId,
+  });
 }
