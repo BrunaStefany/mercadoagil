@@ -148,5 +148,6 @@ vite.config.ts.timestamp-*
 # Turbo Repo
 .turbo
 
-# Banco de dados local
-pgdata/
+.env
+node_modules
+pgdata
