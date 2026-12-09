@@ -6,36 +6,52 @@ module.exports = {
       "SELECT id, email FROM usuarios WHERE papel = 'vendedor' ORDER BY id ASC;"
     );
 
-    if (vendedoresUsuarios.length < 3) {
+    const vendedor1 = vendedoresUsuarios.find(
+      (usuario) => usuario.email === 'vendedor1@mercadoagil.com'
+    );
+
+    const vendedor2 = vendedoresUsuarios.find(
+      (usuario) => usuario.email === 'vendedor2@mercadoagil.com'
+    );
+
+    const vendedor3 = vendedoresUsuarios.find(
+      (usuario) => usuario.email === 'vendedor3@mercadoagil.com'
+    );
+
+    if (!vendedor1 || !vendedor2 || !vendedor3) {
       throw new Error(
-        'É necessário cadastrar pelo menos 3 usuários com papel vendedor antes de executar este seeder.'
+        'Os três usuários vendedores obrigatórios precisam estar cadastrados.'
       );
     }
 
-    await queryInterface.bulkInsert(
-      'vendedores',
-      [
-        {
-          usuario_id: vendedoresUsuarios[0].id,
-          nome_loja: 'TechBahia',
-          cnpj: '11111111000111',
-        },
-        {
-          usuario_id: vendedoresUsuarios[1].id,
-          nome_loja: 'Livraria Sol',
-          cnpj: '22222222000122',
-        },
-        {
-          usuario_id: vendedoresUsuarios[2].id,
-          nome_loja: 'Vendedor 3',
-          cnpj: '33333333000133',
-        },
-      ],
-      { ignoreDuplicates: true }
-    );
+    await queryInterface.bulkInsert('vendedores', [
+      {
+        usuario_id: vendedor1.id,
+        nome_loja: 'TechBahia',
+        cnpj: '11111111000111',
+      },
+      {
+        usuario_id: vendedor2.id,
+        nome_loja: 'Livraria Sol',
+        cnpj: '22222222000122',
+      },
+      {
+        usuario_id: vendedor3.id,
+        nome_loja: 'Vendedor 3',
+        cnpj: '33333333000133',
+      },
+    ]);
   },
 
-  async down(queryInterface) {
-    await queryInterface.bulkDelete('vendedores', null, {});
+  async down(queryInterface, Sequelize) {
+    await queryInterface.bulkDelete('vendedores', {
+      cnpj: {
+        [Sequelize.Op.in]: [
+          '11111111000111',
+          '22222222000122',
+          '33333333000133',
+        ],
+      },
+    });
   },
 };
