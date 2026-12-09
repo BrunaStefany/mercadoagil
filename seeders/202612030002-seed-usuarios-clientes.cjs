@@ -1,38 +1,110 @@
-const bcrypt = require('bcryptjs');
+﻿const bcrypt = require('bcryptjs');
+
+function verificarAmbiente() {
+  const ambiente = process.env.NODE_ENV;
+
+  if (!['development', 'test'].includes(ambiente)) {
+    throw new Error(
+      `Seeder de demonstração bloqueado para o ambiente: ${ambiente || 'não definido'}`
+    );
+  }
+}
+
+const usuariosDemo = [
+  { email: 'admin@mercadoagil.com', papel: 'admin' },
+  { email: 'ana.souza@email.com', papel: 'cliente' },
+  { email: 'bruno.lima@email.com', papel: 'cliente' },
+  { email: 'carla.dias@email.com', papel: 'cliente' },
+  { email: 'vendedor1@mercadoagil.com', papel: 'vendedor' },
+  { email: 'vendedor2@mercadoagil.com', papel: 'vendedor' },
+  { email: 'vendedor3@mercadoagil.com', papel: 'vendedor' },
+];
+
+const clientesDemo = [
+  { email: 'ana.souza@email.com', nome: 'Ana Souza', cpf: '12345678909', regiao: 'Nordeste' },
+  { email: 'bruno.lima@email.com', nome: 'Bruno Lima', cpf: '98765432100', regiao: 'Sudeste' },
+  { email: 'carla.dias@email.com', nome: 'Carla Dias', cpf: '11122233396', regiao: 'Sul' },
+];
 
 module.exports = {
   async up(queryInterface) {
-    const senhaHash = bcrypt.hashSync('Senha@123', 10);
+    verificarAmbiente();
 
-    await queryInterface.bulkInsert('usuarios', [
-      { email: 'admin@mercadoagil.com', senha_hash: senhaHash, papel: 'admin', criado_em: new Date() },
-      { email: 'ana.souza@email.com', senha_hash: senhaHash, papel: 'cliente', criado_em: new Date() },
-      { email: 'bruno.lima@email.com', senha_hash: senhaHash, papel: 'cliente', criado_em: new Date() },
-      { email: 'carla.dias@email.com', senha_hash: senhaHash, papel: 'cliente', criado_em: new Date() },
-      { email: 'vendedor1@mercadoagil.com', senha_hash: senhaHash, papel: 'vendedor', criado_em: new Date() },
-      { email: 'vendedor2@mercadoagil.com', senha_hash: senhaHash, papel: 'vendedor', criado_em: new Date() },
-      { email: 'vendedor3@mercadoagil.com', senha_hash: senhaHash, papel: 'vendedor', criado_em: new Date() },
-    ]);
+    const senha = process.env.SEED_PASSWORD;
 
-    const [usuarios] = await queryInterface.sequelize.query(
-      "SELECT id, email FROM usuarios WHERE papel = 'cliente' ORDER BY id ASC;"
-    );
-    const [regioes] = await queryInterface.sequelize.query(
-      'SELECT id, nome FROM regioes ORDER BY id ASC;'
-    );
+    if (!senha || !senha.trim()) {
+      throw new Error('A variável SEED_PASSWORD precisa estar configurada no arquivo .env.');
+    }
 
-    const nordeste = regioes.find((r) => r.nome === 'Nordeste')?.id || regioes[0].id;
-    const sudeste = regioes.find((r) => r.nome === 'Sudeste')?.id || regioes[0].id;
-    const sul = regioes.find((r) => r.nome === 'Sul')?.id || regioes[0].id;
+    const senhaHash = bcrypt.hashSync(senha, 10);
 
-    await queryInterface.bulkInsert('clientes', [
-      { usuario_id: usuarios[0].id, nome: 'Ana Souza', cpf: '12345678909', regiao_entrega_id: nordeste },
-      { usuario_id: usuarios[1].id, nome: 'Bruno Lima', cpf: '98765432100', regiao_entrega_id: sudeste },
-      { usuario_id: usuarios[2].id, nome: 'Carla Dias', cpf: '11122233396', regiao_entrega_id: sul },
-    ]);
+    await queryInterface.sequelize.transaction(async (transaction) => {
+      await queryInterface.bulkInsert(
+        'usuarios',
+        usuariosDemo.map((usuario) => ({
+          email: usuario.email,
+          senha_hash: senhaHash,
+          papel: usuario.papel,
+          criado_em: new Date(),
+        })),
+        { transaction }
+      );
+
+      const emailsClientes = clientesDemo.map((cliente) => cliente.email);
+
+      const [usuarios] = await queryInterface.sequelize.query(
+        'SELECT id, email FROM usuarios WHERE email IN (:emails)',
+        {
+          replacements: { emails: emailsClientes },
+          transaction,
+        }
+      );
+
+      const [regioes] = await queryInterface.sequelize.query(
+        'SELECT id, nome FROM regioes WHERE nome IN (:nomes)',
+        {
+          replacements: { nomes: ['Nordeste', 'Sudeste', 'Sul'] },
+          transaction,
+        }
+      );
+
+      const clientesParaInserir = clientesDemo.map((cliente) => {
+        const usuario = usuarios.find((item) => item.email === cliente.email);
+        const regiao = regioes.find((item) => item.nome === cliente.regiao);
+
+        if (!usuario) {
+          throw new Error(`Usuário não encontrado: ${cliente.email}`);
+        }
+
+        if (!regiao) {
+          throw new Error(`Região não encontrada: ${cliente.regiao}`);
+        }
+
+        return {
+          usuario_id: usuario.id,
+          nome: cliente.nome,
+          cpf: cliente.cpf,
+          regiao_entrega_id: regiao.id,
+        };
+      });
+
+      await queryInterface.bulkInsert(
+        'clientes',
+        clientesParaInserir,
+        { transaction }
+      );
+    });
   },
+
   async down(queryInterface) {
-    await queryInterface.bulkDelete('clientes', null, {});
-    await queryInterface.bulkDelete('usuarios', null, {});
+    verificarAmbiente();
+
+    await queryInterface.bulkDelete('clientes', {
+      cpf: clientesDemo.map((cliente) => cliente.cpf),
+    });
+
+    await queryInterface.bulkDelete('usuarios', {
+      email: usuariosDemo.map((usuario) => usuario.email),
+    });
   },
 };

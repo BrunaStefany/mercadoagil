@@ -1,19 +1,17 @@
 import { Sequelize } from 'sequelize';
 import 'dotenv/config';
+import databaseConfig from '../../config/database.cjs';
 
-const isProduction = process.env.NODE_ENV === 'production';
+const ambiente = process.env.NODE_ENV || 'development';
+const config = databaseConfig[ambiente];
 
-export const sequelize = new Sequelize(process.env.DATABASE_URL, {
-  dialect: 'postgres',
-  logging: false,
-  ...(isProduction
-    ? {
-        dialectOptions: {
-          ssl: { require: true, rejectUnauthorized: false },
-        },
-      }
-    : {
-        pool: { max: 1, min: 0, idle: 10000 },
-        dialectOptions: { ssl: false },
-      }),
-});
+if (!config) {
+  throw new Error(`Configuração de banco não encontrada para: ${ambiente}`);
+}
+
+const { use_env_variable, ...opcoesConexao } = config;
+
+export const sequelize = new Sequelize(
+  process.env[use_env_variable],
+  opcoesConexao
+);

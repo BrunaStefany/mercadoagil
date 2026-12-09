@@ -1,7 +1,28 @@
+﻿
 'use strict';
+
+function verificarAmbiente() {
+  const ambiente = process.env.NODE_ENV;
+
+  if (!['development', 'test'].includes(ambiente)) {
+    throw new Error(
+      `Seeder de demonstração bloqueado para o ambiente: ${ambiente || 'não definido'}`
+    );
+  }
+}
+
+const categoriasDemo = [
+  'eletronicos',
+  'livros',
+  'alimentos',
+  'vestuario',
+  'casa',
+];
 
 module.exports = {
   async up(queryInterface) {
+    verificarAmbiente();
+
     await queryInterface.bulkInsert('categorias', [
       { nome: 'eletronicos', aliquota: 12.0, comissao: 8.0 },
       { nome: 'livros', aliquota: 0.0, comissao: 15.0 },
@@ -12,15 +33,11 @@ module.exports = {
   },
 
   async down(queryInterface, Sequelize) {
+    verificarAmbiente();
+
     await queryInterface.bulkDelete('categorias', {
       nome: {
-        [Sequelize.Op.in]: [
-          'eletronicos',
-          'livros',
-          'alimentos',
-          'vestuario',
-          'casa',
-        ],
+        [Sequelize.Op.in]: categoriasDemo,
       },
     });
   },

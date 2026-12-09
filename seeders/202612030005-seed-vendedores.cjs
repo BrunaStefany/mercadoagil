@@ -1,56 +1,68 @@
+﻿
 'use strict';
+
+function verificarAmbiente() {
+  const ambiente = process.env.NODE_ENV;
+
+  if (!['development', 'test'].includes(ambiente)) {
+    throw new Error(
+      `Seeder de demonstração bloqueado para o ambiente: ${ambiente || 'não definido'}`
+    );
+  }
+}
+
+const vendedoresDemo = [
+  {
+    email: 'vendedor1@mercadoagil.com',
+    nome_loja: 'TechBahia',
+    cnpj: '11111111000111',
+  },
+  {
+    email: 'vendedor2@mercadoagil.com',
+    nome_loja: 'Livraria Sol',
+    cnpj: '22222222000122',
+  },
+  {
+    email: 'vendedor3@mercadoagil.com',
+    nome_loja: 'Vendedor 3',
+    cnpj: '33333333000133',
+  },
+];
 
 module.exports = {
   async up(queryInterface) {
-    const [vendedoresUsuarios] = await queryInterface.sequelize.query(
-      "SELECT id, email FROM usuarios WHERE papel = 'vendedor' ORDER BY id ASC;"
+    verificarAmbiente();
+
+    const emails = vendedoresDemo.map((vendedor) => vendedor.email);
+
+    const [usuarios] = await queryInterface.sequelize.query(
+      "SELECT id, email FROM usuarios WHERE papel = 'vendedor' AND email IN (:emails)",
+      { replacements: { emails } }
     );
 
-    const vendedor1 = vendedoresUsuarios.find(
-      (usuario) => usuario.email === 'vendedor1@mercadoagil.com'
-    );
+    const vendedoresParaInserir = vendedoresDemo.map((vendedor) => {
+      const usuario = usuarios.find((item) => item.email === vendedor.email);
 
-    const vendedor2 = vendedoresUsuarios.find(
-      (usuario) => usuario.email === 'vendedor2@mercadoagil.com'
-    );
+      if (!usuario) {
+        throw new Error(`Usuário vendedor não encontrado: ${vendedor.email}`);
+      }
 
-    const vendedor3 = vendedoresUsuarios.find(
-      (usuario) => usuario.email === 'vendedor3@mercadoagil.com'
-    );
+      return {
+        usuario_id: usuario.id,
+        nome_loja: vendedor.nome_loja,
+        cnpj: vendedor.cnpj,
+      };
+    });
 
-    if (!vendedor1 || !vendedor2 || !vendedor3) {
-      throw new Error(
-        'Os três usuários vendedores obrigatórios precisam estar cadastrados.'
-      );
-    }
-
-    await queryInterface.bulkInsert('vendedores', [
-      {
-        usuario_id: vendedor1.id,
-        nome_loja: 'TechBahia',
-        cnpj: '11111111000111',
-      },
-      {
-        usuario_id: vendedor2.id,
-        nome_loja: 'Livraria Sol',
-        cnpj: '22222222000122',
-      },
-      {
-        usuario_id: vendedor3.id,
-        nome_loja: 'Vendedor 3',
-        cnpj: '33333333000133',
-      },
-    ]);
+    await queryInterface.bulkInsert('vendedores', vendedoresParaInserir);
   },
 
   async down(queryInterface, Sequelize) {
+    verificarAmbiente();
+
     await queryInterface.bulkDelete('vendedores', {
       cnpj: {
-        [Sequelize.Op.in]: [
-          '11111111000111',
-          '22222222000122',
-          '33333333000133',
-        ],
+        [Sequelize.Op.in]: vendedoresDemo.map((vendedor) => vendedor.cnpj),
       },
     });
   },
