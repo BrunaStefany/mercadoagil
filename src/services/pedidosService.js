@@ -14,8 +14,12 @@ import { CupomModel } from '../models/index.js';
 import * as repositorio from '../repositories/pedidosRepository.js';
 import { calcularPedido } from './pedidosCalculo.js';
 import { calcularComissoes, calcularTributos } from './calculos.js';
+import { TRANSICOES_STATUS } from '../config/regras.js';
 
 const falha = (motivo, ...erros) => ({ ok: false, erros, motivo });
+
+// Regra de status centralizada em regras.js (TRANSICOES_STATUS).
+const podeMudarStatus = (de, para) => (TRANSICOES_STATUS[de] ?? []).includes(para);
 
 const ehDono = (usuario, pedido) =>
   usuario.papel === 'cliente' && String(pedido.clienteId) === String(usuario.clienteId);
@@ -145,4 +149,60 @@ export async function aplicarCupom(usuario, pedidoId, codigo) {
 
   const vinculo = await repositorio.vincularCupom(pedido.id, cupom.id);
   return vinculo.ok ? { ok: true, dados: paraResposta(vinculo.dados) } : vinculo;
+}
+
+// ---------- #20: confirmação e cancelamento (e #1: estoque) ----------
+
+const MENSAGEM_TRANSICAO = {
+  'confirmado->confirmado': 'O pedido já está confirmado.',
+  'cancelado->confirmado': 'Pedido cancelado não pode ser confirmado.',
+  'cancelado->cancelado': 'O pedido já está cancelado.',
+};
+
+const transicaoInvalida = (de, para) =>
+  falha('conflito', MENSAGEM_TRANSICAO[`${de}->${para}`] ?? `O pedido não pode passar de ${de} para ${para}.`);
+
+/**
+ * Confirma o pedido do próprio cliente.
+ *   1. confere dono e status (só "aberto" pode ser confirmado);
+ *   2. recalcula tudo pela classe Pedido, revalidando os cupons (um cupom pode
+ *      ter vencido depois de aplicado);
+ *   3. o repositório confere o estoque de TODOS os itens, dá baixa e grava os
+ *      valores numa única transação. Se faltar qualquer item, nada muda.
+ */
+export async function confirmarPedido(usuario, pedidoId) {
+  const carga = await carregar(usuario, pedidoId, { exigirDono: true });
+  if (!carga.ok) return carga;
+  const pedido = carga.dados;
+  if (!podeMudarStatus(pedido.status, 'confirmado')) return transicaoInvalida(pedido.status, 'confirmado');
+
+  const calculo = calcularPedido(pedido);
+  if (!calculo.ok) return falha('conflito', ...calculo.erros);
+
+  const { subtotal, descontoTotal, frete, total, descontosPorCupom } = calculo.dados;
+  const confirmacao = await repositorio.confirmarPedido(pedido.id, {
+    subtotal,
+    descontos: descontoTotal,
+    frete,
+    total,
+    descontosPorCupom,
+  });
+  return confirmacao.ok ? { ok: true, dados: paraResposta(confirmacao.dados) } : confirmacao;
+}
+
+/**
+ * Cancela o pedido do próprio cliente.
+ * Confirmado: devolve os itens ao estoque. Aberto: nada a devolver.
+ * Cancelado: recusa (409), o que evita devolução duplicada.
+ */
+export async function cancelarPedido(usuario, pedidoId) {
+  const carga = await carregar(usuario, pedidoId, { exigirDono: true });
+  if (!carga.ok) return carga;
+  const pedido = carga.dados;
+  if (!podeMudarStatus(pedido.status, 'cancelado')) return transicaoInvalida(pedido.status, 'cancelado');
+
+  const cancelamento = await repositorio.cancelarPedido(pedido.id);
+  if (!cancelamento.ok) return cancelamento;
+  const { estoqueDevolvido, ...dados } = cancelamento.dados;
+  return { ok: true, dados: { ...paraResposta(dados), estoqueDevolvido } };
 }

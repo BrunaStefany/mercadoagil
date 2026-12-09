@@ -6,57 +6,21 @@
 // admin@mercadoagil.com e vendedor1@mercadoagil.com.
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
-import { subirBancoDeTeste } from './support/bancoPostgresTeste.js';
+import { subirApiDeTeste } from './support/apiPedidosTeste.js';
 
-// Valores só para teste (nunca use em produção).
-process.env.JWT_SECRET ??= 'segredo-de-teste-com-pelo-menos-32-bytes!!';
-process.env.SEED_PASSWORD ??= 'Senha@123';
-const SENHA = process.env.SEED_PASSWORD;
-
+let api;
 let banco;
-let servidor;
-let base;
-const tokens = {};
-
-async function chamar(metodo, rota, { token, corpo } = {}) {
-  const headers = { 'content-type': 'application/json' };
-  if (token) headers.authorization = `Bearer ${token}`;
-  const resposta = await fetch(`${base}${rota}`, {
-    method: metodo,
-    headers,
-    body: corpo === undefined ? undefined : JSON.stringify(corpo),
-  });
-  return { status: resposta.status, corpo: await resposta.json() };
-}
-
+let tokens;
+const chamar = (...args) => api.chamar(...args);
 const criarPedido = (token, itens) => chamar('POST', '/pedidos', { token, corpo: { itens } });
 
 before(async () => {
-  banco = await subirBancoDeTeste();
-  const { criarServidor } = await import('../index.js');
-  const { entrar } = await import('../services/authService.js');
-
-  for (const [papel, email] of Object.entries({
-    ana: 'ana.souza@email.com',
-    bruno: 'bruno.lima@email.com',
-    admin: 'admin@mercadoagil.com',
-    vendedor: 'vendedor1@mercadoagil.com',
-  })) {
-    const login = await entrar({ email, senha: SENHA });
-    assert.equal(login.status, 200, `login de ${email}`);
-    tokens[papel] = login.dados.token;
-  }
-
-  servidor = criarServidor();
-  servidor.listen(0, '127.0.0.1');
-  await once(servidor, 'listening');
-  base = `http://127.0.0.1:${servidor.address().port}/api`;
+  api = await subirApiDeTeste();
+  ({ banco, tokens } = api);
 });
 
 after(async () => {
-  if (servidor) await new Promise((resolve) => servidor.close(resolve));
-  await banco?.desligar();
+  await api?.desligar();
 });
 
 describe('Autenticação e papéis', () => {

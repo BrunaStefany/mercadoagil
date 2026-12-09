@@ -37,3 +37,11 @@ export async function obter(req, res) {
 export async function aplicarCupom(req, res) {
   return enviar(res, await servico.aplicarCupom(req.usuario, req.params.id, req.body.codigo));
 }
+
+export async function confirmar(req, res) {
+  return enviar(res, await servico.confirmarPedido(req.usuario, req.params.id));
+}
+
+export async function cancelar(req, res) {
+  return enviar(res, await servico.cancelarPedido(req.usuario, req.params.id));
+}

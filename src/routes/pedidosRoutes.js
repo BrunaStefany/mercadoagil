@@ -1,9 +1,11 @@
-// Rotas de pedidos (issue #15). Todas exigem JWT (middleware autenticar, #18).
+// Rotas de pedidos (issues #15 e #20). Todas exigem JWT (middleware autenticar, #18).
 //
-//   GET  /api/pedidos               cliente: os próprios | admin: todos (?status=, ?clienteId=)
-//   POST /api/pedidos               cliente: cria pedido aberto
-//   GET  /api/pedidos/:id           dono ou admin
-//   POST /api/pedidos/:id/cupons    dono, pedido aberto
+//   GET  /api/pedidos                 cliente: os próprios | admin: todos (?status=, ?clienteId=)
+//   POST /api/pedidos                 cliente: cria pedido aberto
+//   GET  /api/pedidos/:id             dono ou admin
+//   POST /api/pedidos/:id/cupons      dono, pedido aberto
+//   POST /api/pedidos/:id/confirmar   dono: baixa no estoque (tudo ou nada) e grava os valores
+//   POST /api/pedidos/:id/cancelar    dono: devolve o estoque se estava confirmado
 //
 // Os blocos @openapi abaixo são lidos pelo swagger-jsdoc (issue #22) e não
 // executam nada: a documentação fica junto da rota que ela descreve.
@@ -220,6 +222,69 @@ export function criarRotasPedidos() {
    *       409: { $ref: '#/components/responses/RegraVioladaPedido' }
    */
   rotas.post('/:id/cupons', autorizar('cliente'), validarId, validar(aplicarCupomSchema), controlador.aplicarCupom);
+
+  /**
+   * @openapi
+   * /api/pedidos/{id}/confirmar:
+   *   post:
+   *     tags: [Pedidos]
+   *     summary: Confirma o pedido
+   *     description: >
+   *       Só o cliente dono e só pedido aberto. Revalida os cupons, confere o estoque
+   *       de TODOS os itens e, se faltar qualquer um, lista todas as faltas e não altera
+   *       nada. Com sucesso, dá baixa no estoque e grava subtotal, descontos, frete e total.
+   *     security: [{ bearerAuth: [] }]
+   *     parameters: [{ $ref: '#/components/parameters/IdPedido' }]
+   *     responses:
+   *       200: { description: Pedido confirmado, content: { application/json: { schema: { $ref: '#/components/schemas/RespostaPedido' } } } }
+   *       400: { $ref: '#/components/responses/EntradaInvalida' }
+   *       401: { $ref: '#/components/responses/NaoAutenticado' }
+   *       403: { $ref: '#/components/responses/SemPermissao' }
+   *       404: { $ref: '#/components/responses/NaoEncontrado' }
+   *       409:
+   *         description: 'Estoque insuficiente, cupom inválido ou pedido que não está aberto'
+   *         content:
+   *           application/json:
+   *             schema: { $ref: '#/components/schemas/Erro' }
+   *             example:
+   *               ok: false
+   *               erros: ['Estoque insuficiente: Livro de JavaScript (pedido 50, disponível 10)']
+   */
+  rotas.post('/:id/confirmar', autorizar('cliente'), validarId, controlador.confirmar);
+
+  /**
+   * @openapi
+   * /api/pedidos/{id}/cancelar:
+   *   post:
+   *     tags: [Pedidos]
+   *     summary: Cancela o pedido
+   *     description: >
+   *       Só o cliente dono. Pedido confirmado devolve os itens ao estoque;
+   *       pedido aberto apenas muda de status. Pedido já cancelado é recusado (409).
+   *     security: [{ bearerAuth: [] }]
+   *     parameters: [{ $ref: '#/components/parameters/IdPedido' }]
+   *     responses:
+   *       200:
+   *         description: Pedido cancelado
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: object
+   *               properties:
+   *                 ok: { type: boolean, example: true }
+   *                 dados:
+   *                   allOf:
+   *                     - $ref: '#/components/schemas/Pedido'
+   *                     - type: object
+   *                       properties:
+   *                         estoqueDevolvido: { type: boolean, example: true }
+   *       400: { $ref: '#/components/responses/EntradaInvalida' }
+   *       401: { $ref: '#/components/responses/NaoAutenticado' }
+   *       403: { $ref: '#/components/responses/SemPermissao' }
+   *       404: { $ref: '#/components/responses/NaoEncontrado' }
+   *       409: { $ref: '#/components/responses/RegraVioladaPedido' }
+   */
+  rotas.post('/:id/cancelar', autorizar('cliente'), validarId, controlador.cancelar);
 
   rotas.use(metodoNaoPermitido);
   return rotas;
