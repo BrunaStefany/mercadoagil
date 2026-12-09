@@ -1,6 +1,8 @@
 function identificarRota(caminho) {
   if (caminho === '/') return '/';
 
+  if (/^\/docs(?:\/|$)/i.test(caminho)) return '/docs';
+
   const correspondencia = /^\/api\/(clientes|vendedores|produtos|cupons|pedidos)(?:\/([^/]+))?\/?$/i.exec(caminho);
 
   if (!correspondencia) return '/rota-nao-identificada';
