@@ -1,6 +1,7 @@
-import express from 'express';
+﻿import express from 'express';
 import { Marketplace } from './services/Marketplace.js';
 import { criarRotasLegado } from './routes/legado.js';
+import { criarRotasProdutos } from './routes/produtoRoutes.js';
 
 export function criarApp(
   marketplace = new Marketplace({ carregarDadosIniciais: true })
@@ -16,6 +17,7 @@ export function criarApp(
     });
   });
 
+  app.use('/api/produtos', criarRotasProdutos(marketplace));
   app.use('/api', criarRotasLegado(marketplace));
 
   app.use((req, res) => {
