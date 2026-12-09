@@ -121,7 +121,8 @@ describe('Marketplace', () => {
     assert.equal(cupomAtualizado.dados.codigo, cupom.dados.codigo);
   });
 
-  test('PUT atualiza os quatro recursos pela API HTTP', async () => {
+  // cupons não entram aqui: agora são só do admin (ver cupons-admin.test.js)
+  test('PUT atualiza clientes, vendedores e produtos pela API HTTP', async () => {
     const { marketplace, cliente, vendedor, produto } = criarDadosBase();
     const servidor = criarServidor(marketplace);
     await new Promise((resolve) => servidor.listen(0, '127.0.0.1', resolve));
@@ -132,7 +133,6 @@ describe('Marketplace', () => {
         [`clientes/${cliente.dados.id}`, { nome: 'Cliente via HTTP' }],
         [`vendedores/${vendedor.dados.id}`, { nomeLoja: 'Vendedor via HTTP' }],
         [`produtos/${produto.dados.id}`, { preco: 115, estoque: 9 }],
-        ['cupons/1', { valor: 11 }],
       ];
 
       for (const [rota, corpo] of atualizacoes) {

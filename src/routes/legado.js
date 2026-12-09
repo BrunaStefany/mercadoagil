@@ -27,13 +27,7 @@ const recursos = {
     atualizar: 'atualizarProduto',
     excluir: 'excluirProduto',
   },
-  cupons: {
-    listar: 'listarCupons',
-    criar: 'cadastrarCupom',
-    obter: 'buscarCupom',
-    atualizar: 'atualizarCupom',
-    excluir: 'excluirCupom',
-  },
+  // cupons saíram daqui: agora ficam em src/routes/cupons.js (somente admin)
 };
 
 function metodoNaoPermitido(req, res) {

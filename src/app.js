@@ -1,6 +1,8 @@
 import express from 'express';
 import { Marketplace } from './services/Marketplace.js';
 import { criarRotasLegado } from './routes/legado.js';
+import { criarRotasCupons } from './routes/cupons.js';
+import { criarControladorCupons } from './controllers/cupons.js';
 
 export function criarApp(
   marketplace = new Marketplace({ carregarDadosIniciais: true })
@@ -16,6 +18,8 @@ export function criarApp(
     });
   });
 
+  // cupons antes do legado: /api/cupons é exclusivo do admin
+  app.use('/api/cupons', criarRotasCupons(criarControladorCupons(marketplace)));
   app.use('/api', criarRotasLegado(marketplace));
 
   app.use((req, res) => {
