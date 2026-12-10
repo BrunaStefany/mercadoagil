@@ -8,6 +8,8 @@ module.exports = {
     ]);
   },
   async down(queryInterface) {
-    await queryInterface.bulkDelete('cupons', null, {});
+    await queryInterface.bulkDelete('cupons', {
+      codigo: ['BEMVINDO10', 'PDA15', 'FRETEZERO'],
+    }, {});
   },
 };
