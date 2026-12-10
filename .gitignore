@@ -1,4 +1,4 @@
-﻿# Logs
+# Logs
 logs
 *.log
 npm-debug.log*
@@ -150,11 +150,4 @@ vite.config.ts.timestamp-*
 
 # Banco de dados local
 pgdata/
-
-# Arquivos de ambiente
-.env
-.env.*
-!.env.example
-
-# Banco temporário de testes
 pgdata-seeder-test/

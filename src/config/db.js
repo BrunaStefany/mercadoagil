@@ -1,17 +1,12 @@
 import { Sequelize } from 'sequelize';
 import 'dotenv/config';
-import databaseConfig from '../../config/database.cjs';
+import configuracoes from '../../config/database.cjs';
 
 const ambiente = process.env.NODE_ENV || 'development';
-const config = databaseConfig[ambiente];
-
-if (!config) {
-  throw new Error(`Configuração de banco não encontrada para: ${ambiente}`);
-}
-
-const { use_env_variable, ...opcoesConexao } = config;
+const { use_env_variable, ...opcoes } =
+  configuracoes[ambiente] ?? configuracoes.development;
 
 export const sequelize = new Sequelize(
   process.env[use_env_variable],
-  opcoesConexao
+  opcoes
 );
