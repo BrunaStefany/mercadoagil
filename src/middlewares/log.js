@@ -1,0 +1,22 @@
+function identificarRota(caminho) {
+  if (caminho === '/') return '/';
+
+  const correspondencia = /^\/api\/(clientes|vendedores|produtos|cupons|pedidos)(?:\/([^/]+))?\/?$/i.exec(caminho);
+
+  if (!correspondencia) return '/rota-nao-identificada';
+
+  const [, recurso, id] = correspondencia;
+  const rota = `/api/${recurso.toLowerCase()}`;
+
+  return id ? `${rota}/:id` : rota;
+}
+
+export function registrarLog(req, res, next) {
+  const rota = identificarRota(req.path);
+
+  res.once('finish', () => {
+    console.info(`${req.method} ${rota} - ${res.statusCode}`);
+  });
+
+  return next();
+}
