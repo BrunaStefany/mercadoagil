@@ -1,8 +1,7 @@
 
 import express from 'express';
 
-import { Marketplace } from './services/Marketplace.js';
-import { criarRotasLegado } from './routes/legado.js';
+import rotasAutenticacao from './routes/authRoutes.js';
 import { registrarLog } from './middlewares/log.js';
 import { configurarSwagger } from './swagger/index.js';
 import {
@@ -10,9 +9,7 @@ import {
   tratarErros,
 } from './middlewares/erros.js';
 
-export function criarApp(
-  marketplace = new Marketplace({ carregarDadosIniciais: true })
-) {
+export function criarApp() {
   const app = express();
 
   app.disable('x-powered-by');
@@ -46,7 +43,7 @@ export function criarApp(
 
   configurarSwagger(app);
 
-  app.use('/api', criarRotasLegado(marketplace));
+  app.use('/api/auth', rotasAutenticacao);
 
   app.use(rotaNaoEncontrada);
   app.use(tratarErros);

@@ -9,7 +9,6 @@ export function validar(schema, origem = 'body') {
       );
 
       return res.status(400).json({
-        ok: false,
         erros,
       });
     }
