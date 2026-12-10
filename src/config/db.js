@@ -1,19 +1,12 @@
 import { Sequelize } from 'sequelize';
 import 'dotenv/config';
+import configuracoes from '../../config/database.cjs';
 
-const isProduction = process.env.NODE_ENV === 'production';
+const ambiente = process.env.NODE_ENV || 'development';
+const { use_env_variable, ...opcoes } =
+  configuracoes[ambiente] ?? configuracoes.development;
 
-export const sequelize = new Sequelize(process.env.DATABASE_URL, {
-  dialect: 'postgres',
-  logging: false,
-  ...(isProduction
-    ? {
-        dialectOptions: {
-          ssl: { require: true, rejectUnauthorized: false },
-        },
-      }
-    : {
-        pool: { max: 1, min: 0, idle: 10000 },
-        dialectOptions: { ssl: false },
-      }),
-});
+export const sequelize = new Sequelize(
+  process.env[use_env_variable],
+  opcoes
+);
