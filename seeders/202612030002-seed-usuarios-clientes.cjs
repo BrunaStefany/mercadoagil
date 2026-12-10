@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 module.exports = {
   async up(queryInterface) {
     const senha = process.env.SEED_PASSWORD;
+    const demonstracao = ['development', 'test'].includes(process.env.NODE_ENV);
 
     if (!senha || senha.length < 8 || Buffer.byteLength(senha) > 72) {
       throw new Error('Configure uma SEED_PASSWORD valida no ambiente.');
@@ -16,7 +17,7 @@ module.exports = {
       { email: 'vendedor1@mercadoagil.com', papel: 'vendedor' },
       { email: 'vendedor2@mercadoagil.com', papel: 'vendedor' },
       { email: 'vendedor3@mercadoagil.com', papel: 'vendedor' },
-    ];
+    ].filter((usuario) => demonstracao || usuario.papel === 'admin');
 
     const clientes = [
       {
@@ -51,6 +52,8 @@ module.exports = {
       await queryInterface.bulkInsert('usuarios', registros, {
         transaction: transacao,
       });
+
+      if (!demonstracao) return;
 
       const [usuariosCadastrados] = await queryInterface.sequelize.query(
         "SELECT id, email FROM usuarios WHERE papel = 'cliente'",
@@ -90,7 +93,44 @@ module.exports = {
   },
 
   async down(queryInterface) {
-    await queryInterface.bulkDelete('clientes', null, {});
-    await queryInterface.bulkDelete('usuarios', null, {});
+    const demonstracao = ['development', 'test'].includes(process.env.NODE_ENV);
+
+    const emails = ['admin@mercadoagil.com'];
+
+    if (demonstracao) {
+      emails.push(
+        'ana.souza@email.com',
+        'bruno.lima@email.com',
+        'carla.dias@email.com',
+        'vendedor1@mercadoagil.com',
+        'vendedor2@mercadoagil.com',
+        'vendedor3@mercadoagil.com'
+      );
+    }
+
+    await queryInterface.sequelize.transaction(async (transacao) => {
+      const [usuarios] = await queryInterface.sequelize.query(
+        'SELECT id FROM usuarios WHERE email IN (:emails)',
+        {
+          replacements: { emails },
+          transaction: transacao,
+        }
+      );
+
+      const ids = usuarios.map((usuario) => usuario.id);
+
+      if (!ids.length) return;
+
+      if (demonstracao) {
+        await queryInterface.bulkDelete('clientes', {
+          usuario_id: ids,
+          cpf: ['12345678909', '98765432100', '11122233396'],
+        }, { transaction: transacao });
+      }
+
+      await queryInterface.bulkDelete('usuarios', {
+        id: ids,
+      }, { transaction: transacao });
+    });
   },
 };
