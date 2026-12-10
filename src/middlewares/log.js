@@ -1,11 +1,10 @@
 function identificarRota(caminho) {
   if (caminho === '/') return '/';
 
-  const autenticacao = /^\/api\/auth\/(registro|login)\/?$/i.exec(caminho);
+  if (/^\/docs(?:\/|$)/i.test(caminho)) return '/docs';
 
-  if (autenticacao) {
-    return `/api/auth/${autenticacao[1].toLowerCase()}`;
-  }
+  const autenticacao = /^\/api\/auth\/(registro|login)\/?$/i.exec(caminho);
+  if (autenticacao) return `/api/auth/${autenticacao[1].toLowerCase()}`;
 
   const correspondencia = /^\/api\/(clientes|vendedores|produtos|cupons|pedidos)(?:\/([^/]+))?\/?$/i.exec(caminho);
 
