@@ -41,6 +41,15 @@
   "overrides": {
     "swagger-jsdoc": {
       "glob": "14.0.8"
+    },
+    "js-beautify": {
+      "glob": "14.0.8"
+    },
+    "editorconfig": {
+      "minimatch": "11.0.12"
+    },
+    "sequelize": {
+      "uuid": "11.1.1"
     }
   }
 }
