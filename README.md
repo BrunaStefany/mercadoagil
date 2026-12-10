@@ -1,6 +1,6 @@
 # 🛒 MercadoÁgil: Microsserviço de Pedidos
 
-![Node.js](https://img.shields.io/badge/Node.js-18%2B-339933?logo=nodedotjs&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-22-339933?logo=nodedotjs&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/JavaScript-ES%20Modules-F7DF1E?logo=javascript&logoColor=black)
 ![Zod](https://img.shields.io/badge/Zod-4-3068B7?logo=zod&logoColor=white)
 ![Testes](https://img.shields.io/badge/testes-npm%20test-43853D)
@@ -12,7 +12,7 @@ O MercadoÁgil registrava pedidos numa planilha e tinha sempre os mesmos problem
 
 ## Como rodar
 
-Requisito: Node.js 18 ou mais novo.
+Versão recomendada: Node.js 22 (LTS).
 
 ```bash
 git clone [https://github.com/BrunaStefany/mercadoagil](https://github.com/BrunaStefany/mercadoagil)
