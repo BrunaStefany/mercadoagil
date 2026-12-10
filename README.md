@@ -1,6 +1,6 @@
 # 🛒 MercadoÁgil: Microsserviço de Pedidos
 
-![Node.js](https://img.shields.io/badge/Node.js-18%2B-339933?logo=nodedotjs&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-22-339933?logo=nodedotjs&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/JavaScript-ES%20Modules-F7DF1E?logo=javascript&logoColor=black)
 ![Zod](https://img.shields.io/badge/Zod-4-3068B7?logo=zod&logoColor=white)
 ![Testes](https://img.shields.io/badge/testes-npm%20test-43853D)
@@ -12,7 +12,7 @@ O MercadoÁgil registrava pedidos numa planilha e tinha sempre os mesmos problem
 
 ## Como rodar
 
-Requisito: Node.js 18 ou mais novo.
+Versão recomendada: Node.js 22 (LTS).
 
 ```bash
 git clone [https://github.com/BrunaStefany/mercadoagil](https://github.com/BrunaStefany/mercadoagil)
@@ -43,6 +43,41 @@ npm test
 3. `3` (Aplicar cupom): `BEMVINDO10`. Repita com `PDA15`.
 4. `4` (Ver resumo): o total deve ser **R$ 193,00**.
 5. `5` (Confirmar pedido), `0` para voltar, `6` (Relatórios), `1` (Exibir relatório completo).
+
+## Banco de dados local — MercadoÁgil 2.0
+
+Copie o arquivo `.env.example` para `.env` e configure
+DATABASE_URL e SEED_PASSWORD.
+
+Instale as dependências:
+
+```bash
+npm ci
+```
+
+Inicie o banco local:
+
+```bash
+npm run db:start
+```
+
+Em outro terminal, execute:
+
+```bash
+npm run db:migrate
+npm run db:seed
+```
+
+Execute os seeders apenas uma vez em um banco vazio.
+Utilize uma senha exclusiva para os dados de demonstração.
+
+Não versione o arquivo .env nem a pasta pgdata.
+
+Para executar os testes:
+
+```bash
+npm test
+```
 
 ## Regras de negócio
 
