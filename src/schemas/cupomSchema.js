@@ -8,7 +8,8 @@ export const cupomSchema = z
       .string({ message: 'O código do cupom precisa ser um texto.' })
       .trim()
       .min(3, 'O código precisa ter pelo menos 3 letras.')
-      .toUpperCase(),
+      .toUpperCase()
+      .max(50, 'O código deve ter até 50 caracteres.'),
 
     tipo: z.enum(TIPOS_CUPOM, {
       message: `O tipo precisa ser: ${TIPOS_CUPOM.join(', ')}.`,
@@ -16,7 +17,8 @@ export const cupomSchema = z
 
     valor: z
       .number({ message: 'O valor precisa ser um número (ex.: 10).' })
-      .nonnegative('O valor não pode ser negativo.'),
+      .nonnegative('O valor não pode ser negativo.')
+      .max(9_999_999_999.99, 'O valor excede o limite permitido.'),
 
     // .refine #1 (obrigatório da rubrica): validade em data futura
     validade: z.coerce
@@ -28,6 +30,7 @@ export const cupomSchema = z
     valorMinimo: z
       .number({ message: 'O valor mínimo precisa ser um número.' })
       .nonnegative('O valor mínimo não pode ser negativo.')
+      .max(9_999_999_999.99, 'O valor mínimo excede o limite permitido.')
       .default(0),
 
     cumulativo: z.boolean({ message: 'Cumulativo precisa ser true ou false.' }).default(true),
