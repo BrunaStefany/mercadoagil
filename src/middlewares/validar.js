@@ -13,7 +13,8 @@ export function validar(schema, origem = 'body') {
       });
     }
 
-    req[origem] = resultado.data;
+    const destino = origem === 'query' ? 'queryValidada' : origem;
+    req[destino] = resultado.data;
 
     return next();
   };

@@ -6,6 +6,9 @@ function identificarRota(caminho) {
   const autenticacao = /^\/api\/auth\/(registro|login)\/?$/i.exec(caminho);
   if (autenticacao) return `/api/auth/${autenticacao[1].toLowerCase()}`;
 
+  const relatorio = /^\/api\/relatorios\/(faturamento|por-categoria|repasse|top-produtos)\/?$/i.exec(caminho);
+  if (relatorio) return '/api/relatorios/' + relatorio[1].toLowerCase();
+
   const correspondencia = /^\/api\/(clientes|vendedores|produtos|cupons|pedidos)(?:\/([^/]+))?\/?$/i.exec(caminho);
 
   if (!correspondencia) return '/rota-nao-identificada';
