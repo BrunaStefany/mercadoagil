@@ -46,8 +46,8 @@ npm test
 
 ## Banco de dados local — MercadoÁgil 2.0
 
-Copie o arquivo `.env.example` para `.env` e configure
-DATABASE_URL e SEED_PASSWORD.
+Copie o arquivo `.env.example` para `.env` e configure `DATABASE_URL`, `SEED_PASSWORD` e `JWT_SECRET`.
+Use um segredo de JWT com no mínimo 32 bytes.
 
 Instale as dependências:
 
@@ -66,7 +66,11 @@ Em outro terminal, execute:
 ```bash
 npm run db:migrate
 npm run db:seed
+npm start
 ```
+
+Abra http://127.0.0.1:3000/docs para registrar e autenticar clientes e vendedores.
+O usuário admin é criado pelo seeder.
 
 Execute os seeders apenas uma vez em um banco vazio.
 Utilize uma senha exclusiva para os dados de demonstração.

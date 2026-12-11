@@ -2,58 +2,54 @@
 // Roda contra o PostgreSQL em memória (PGlite) com as migrations e seeders reais.
 //
 // Seeds usados: BEMVINDO10 (percentual), PDA15 (fixo), FRETEZERO (frete).
-// O login (JWT, issue #18) ainda não existe: aqui simulamos req.usuario
-// com o header X-Papel, só neste arquivo de teste.
+// Os papéis são verificados com tokens emitidos pelo login da API.
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { createServer } from 'node:http';
-import express from 'express';
+import { randomBytes } from 'node:crypto';
 import { subirBancoDeTeste } from './support/bancoPostgresTeste.js';
 
 let banco;
-let servidorAdmin;
-let baseAdmin;
-let servidorReal;
-let baseReal;
+let servidor;
+let base;
+const tokens = {};
 
 before(async () => {
+  process.env.JWT_SECRET = randomBytes(32).toString('hex');
   banco = await subirBancoDeTeste();
 
-  // Só depois de subir o banco: o repositório lê a configuração do banco ao carregar.
-  const { criarRotasCupons } = await import('../routes/cupons.js');
-
-  const app = express();
-  app.use(express.json());
-  app.use((req, res, next) => {
-    const papel = req.headers['x-papel'];
-    if (papel) req.usuario = { id: 1, papel };
-    next();
-  });
-  app.use('/api/cupons', criarRotasCupons());
-
-  servidorAdmin = createServer(app).listen(0, '127.0.0.1');
-  await once(servidorAdmin, 'listening');
-  baseAdmin = `http://127.0.0.1:${servidorAdmin.address().port}/api/cupons`;
-
-  // App completo (como em produção): sem login, /api/cupons deve responder 401.
   const { criarApp } = await import('../app.js');
-  servidorReal = criarApp().listen(0, '127.0.0.1');
-  await once(servidorReal, 'listening');
-  baseReal = `http://127.0.0.1:${servidorReal.address().port}/api/cupons`;
+  servidor = criarApp().listen(0, '127.0.0.1');
+  await once(servidor, 'listening');
+  base = `http://127.0.0.1:${servidor.address().port}/api`;
+
+  for (const [papel, email] of Object.entries({
+    admin: 'admin@mercadoagil.com',
+    cliente: 'ana.souza@email.com',
+    vendedor: 'vendedor1@mercadoagil.com',
+  })) {
+    const resposta = await fetch(`${base}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, senha: process.env.SEED_PASSWORD }),
+    });
+    assert.equal(resposta.status, 200, `login de ${papel}`);
+    const { token } = await resposta.json();
+    assert.equal(typeof token, 'string');
+    tokens[papel] = token;
+  }
 });
 
 after(async () => {
-  await new Promise((ok) => servidorAdmin?.close(ok));
-  await new Promise((ok) => servidorReal?.close(ok));
+  if (servidor) await new Promise((ok) => servidor.close(ok));
   await banco?.desligar();
 });
 
-const chamar = (metodo, caminho, { papel, corpo, base = baseAdmin } = {}) =>
-  fetch(`${base}${caminho}`, {
+const chamar = (metodo, caminho, { papel, corpo, token = tokens[papel] } = {}) =>
+  fetch(`${base}/cupons${caminho}`, {
     method: metodo,
     headers: {
-      ...(papel ? { 'X-Papel': papel } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(corpo ? { 'Content-Type': 'application/json' } : {}),
     },
     body: corpo ? JSON.stringify(corpo) : undefined,
@@ -79,8 +75,9 @@ describe('acesso', () => {
     assert.equal((await chamar('DELETE', '/1', { papel: 'cliente' })).status, 403);
   });
 
-  test('app completo responde 401 em /api/cupons sem login', async () => {
-    assert.equal((await chamar('GET', '', { base: baseReal })).status, 401);
+  test('token inválido recebe 401 e vendedor autenticado recebe 403', async () => {
+    assert.equal((await chamar('GET', '', { token: 'token-invalido' })).status, 401);
+    assert.equal((await chamar('GET', '', { papel: 'vendedor' })).status, 403);
   });
 
   test('PUT responde 405 para admin (fora desta entrega)', async () => {

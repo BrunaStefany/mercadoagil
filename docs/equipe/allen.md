@@ -9,7 +9,7 @@ Prazo: 08/12/2026 (meta interna 12/12/2026). Dependências: JWT (#18, PR #34 ain
 | `src/repositories/cuponsRepository.js` | Lê e grava `cupons` com `CupomModel` (Sequelize). Traduz erros do banco para `validacao`, `nao_encontrado` e `conflito` |
 | `src/schemas/cupons.js` | Schema do corpo do POST (reaproveita o `cupomSchema`) e do parâmetro `:id` |
 | `src/controllers/cupons.js` | Valida a entrada e chama o repositório. Não tem regra de negócio |
-| `src/routes/cupons.js` | Router com `exigirAutenticado` (401) e `exigirAdmin` (403) antes de qualquer rota. Documentação Swagger (`@openapi`) de cada rota |
+| `src/routes/cupons.js` | Router com `autenticar` (401) e `autorizar('admin')` (403) antes de qualquer rota. Documentação Swagger (`@openapi`) de cada rota |
 | `src/app.js` | Monta `/api/cupons` antes do legado |
 | `src/routes/legado.js` | Cupons saíram do CRUD genérico (agora só admin) |
 | `src/tests/cupons-admin.test.js` | Testes de aceite contra o PostgreSQL em memória (PGlite), com migrations e seeders reais |
@@ -37,10 +37,10 @@ Prazo: 08/12/2026 (meta interna 12/12/2026). Dependências: JWT (#18, PR #34 ain
 - **Cupom usado não é apagado.** `pedidos_cupons` tem `ON DELETE RESTRICT`. O Postgres devolve o código `23001`, que o repositório traduz para `409`.
 - **Repositório carregado sob demanda.** Importar o banco ao carregar `app.js` quebraria Swagger, legado e testes que sobem o app sem banco.
 
-## Pendências
+## Integração
 
-- **JWT (#18):** o login ainda não está em `main`. O middleware espera que `req.usuario = { id, papel }` seja preenchido pelo token. Quando o PR #34 for mesclado, o token entra no lugar do header `X-Papel` (que só existe no arquivo de teste).
-- **Limites numéricos:** a validação de tamanho de código (50) e valor (9.999.999.999,99) está no PR #44. Enquanto ele não entra, valores acima do limite caem no erro de banco e viram `400`, sem chegar a `500`.
+- **JWT (#18):** a integração usa a autenticação da PR #34. Os testes entram pela rota de login e usam o token emitido pela API.
+- **Limites numéricos:** a PR #44 levou à `main` a validação de código (até 50 caracteres) e de valor (até R$ 9.999.999.999,99).
 - **Integração com pedidos:** a busca do cupom para aplicar em pedido fica para alinhar com o Alexsandro (issue #16, passo 4).
 
 ## Como testar
