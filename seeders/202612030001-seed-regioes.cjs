@@ -9,6 +9,8 @@ module.exports = {
     ]);
   },
   async down(queryInterface) {
-    await queryInterface.bulkDelete('regioes', null, {});
+    await queryInterface.bulkDelete('regioes', {
+      nome: ['Norte', 'Nordeste', 'Centro-Oeste', 'Sudeste', 'Sul'],
+    }, {});
   },
 };

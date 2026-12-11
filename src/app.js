@@ -1,36 +1,51 @@
 
 import express from 'express';
 
-import { Marketplace } from './services/Marketplace.js';
-import { criarRotasLegado } from './routes/legado.js';
-import { criarRotasPedidos } from './routes/pedidosRoutes.js';
 import rotasAutenticacao from './routes/authRoutes.js';
+import { criarRotasPedidos } from './routes/pedidosRoutes.js';
 import { registrarLog } from './middlewares/log.js';
+import { configurarSwagger } from './swagger/index.js';
 import {
   rotaNaoEncontrada,
   tratarErros,
 } from './middlewares/erros.js';
 
-export function criarApp(
-  marketplace = new Marketplace({ carregarDadosIniciais: true })
-) {
+export function criarApp() {
   const app = express();
 
   app.disable('x-powered-by');
   app.use(registrarLog);
   app.use(express.json({ limit: '1mb' }));
 
+  /**
+   * @openapi
+   * /:
+   *   get:
+   *     tags: [API]
+   *     summary: Identifica a API
+   *     security: []
+   *     responses:
+   *       200:
+   *         description: API disponível
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: object
+   *               properties:
+   *                 nome:
+   *                   type: string
+   *                   example: MercadoÁgil 2.0
+   */
   app.get('/', (req, res) => {
     return res.json({
       nome: 'MercadoÁgil 2.0',
     });
   });
 
-  // Rotas com banco (PostgreSQL) e JWT. Ficam antes das legadas.
-  app.use('/api/auth', rotasAutenticacao); // #18 (integração provisória até a #21)
-  app.use('/api/pedidos', criarRotasPedidos()); // #15 e #20
+  configurarSwagger(app);
 
-  app.use('/api', criarRotasLegado(marketplace));
+  app.use('/api/auth', rotasAutenticacao);
+  app.use('/api/pedidos', criarRotasPedidos());
 
   app.use(rotaNaoEncontrada);
   app.use(tratarErros);
