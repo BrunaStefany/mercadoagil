@@ -106,6 +106,8 @@ npm test
 4. Cupom não cumulativo só pode ser usado sozinho.
 5. O desconto total nunca passa de 30% do subtotal, e o total nunca fica negativo.
 
+Cadastro e exclusão de cupons são exclusivos do admin (`/api/cupons`). Um cupom já usado em pedido não pode ser excluído (`409`), para preservar o histórico de descontos.
+
 ### Ordem de aplicação dos descontos
 
 1. **Percentuais primeiro.** Se houver dois, o segundo incide sobre o que sobrou depois do primeiro.
@@ -225,6 +227,7 @@ O banco de dados relacional do **MercadoÁgil 2.0** é composto por **10 tabelas
 | **Alef Barros** | Classes Estoque e Pedido, garantindo a integridade transacional. |
 | **Laissa Vitória** | Classe CupomDesconto, schemas e aplicação de limites e tetos de desconto. |
 | **Bruna Stefany** | `seed.js`, relatórios financeiros, testes automatizados, correções de integração e documentação. |
+| **Allen Lee** (M2) | Gerenciamento de cupons pela API (`POST`, `GET` e `DELETE` em `/api/cupons`, só para admin) com Sequelize, testes de aceite e documentação Swagger das rotas de cupom. |
 
 ## Prints do Terminal
 

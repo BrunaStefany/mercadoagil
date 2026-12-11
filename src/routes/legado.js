@@ -59,13 +59,7 @@ const recursos = {
     atualizar: 'atualizarProduto',
     excluir: 'excluirProduto',
   },
-  cupons: {
-    listar: 'listarCupons',
-    criar: 'cadastrarCupom',
-    obter: 'buscarCupom',
-    atualizar: 'atualizarCupom',
-    excluir: 'excluirCupom',
-  },
+  // Cupons agora usam o banco e JWT em src/routes/cupons.js.
 };
 
 function metodoNaoPermitido(req, res) {
