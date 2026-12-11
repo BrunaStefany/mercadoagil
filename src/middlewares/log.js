@@ -1,9 +1,13 @@
 function identificarRota(caminho) {
   if (caminho === '/') return '/';
 
-  // Autenticação (#18): só as rotas conhecidas.
-  const autenticacao = /^\/api\/auth\/(login|registro)\/?$/i.exec(caminho);
+  if (/^\/docs(?:\/|$)/i.test(caminho)) return '/docs';
+
+  const autenticacao = /^\/api\/auth\/(registro|login)\/?$/i.exec(caminho);
   if (autenticacao) return `/api/auth/${autenticacao[1].toLowerCase()}`;
+
+  const relatorio = /^\/api\/relatorios\/(faturamento|por-categoria|repasse|top-produtos)\/?$/i.exec(caminho);
+  if (relatorio) return '/api/relatorios/' + relatorio[1].toLowerCase();
 
   // Ações de pedido (#15/#20): o id continua mascarado.
   const acaoPedido = /^\/api\/pedidos\/[^/]+\/(cupons|confirmar|cancelar)\/?$/i.exec(caminho);

@@ -3,6 +3,7 @@
 //
 // Não precisa de PostgreSQL instalado nem da pasta pgdata: tudo some ao final.
 // Este arquivo não tem testes; ele só exporta funções.
+import { randomUUID } from 'node:crypto';
 import { readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
@@ -23,34 +24,70 @@ const carregarEmOrdem = (pasta) =>
  * Sobe o banco, roda migrations e (opcionalmente) seeders.
  * Devolve os models do projeto e uma função para desligar tudo.
  */
-export async function subirBancoDeTeste({ seeders = true, porta = 55432 + Math.floor(Math.random() * 1000) } = {}) {
+export async function subirBancoDeTeste({
+  seeders = true,
+  porta = 55432 + Math.floor(Math.random() * 1000),
+} = {}) {
   const pglite = await PGlite.create();
-  const servidor = new PGLiteSocketServer({ db: pglite, port: porta, host: '127.0.0.1' });
-  await servidor.start();
+  const servidor = new PGLiteSocketServer({
+    db: pglite,
+    port: porta,
+    host: '127.0.0.1',
+  });
 
-  // src/config/db.js lê DATABASE_URL na importação: definir ANTES de importar os models.
-  process.env.DATABASE_URL = `postgres://postgres:postgres@127.0.0.1:${porta}/postgres`;
-  process.env.NODE_ENV = 'test';
-  const models = await import('../../models/index.js');
-  const { Sequelize } = await import('sequelize');
-  const queryInterface = models.sequelize.getQueryInterface();
-
-  const migrations = carregarEmOrdem('migrations');
-  for (const { modulo } of migrations) await modulo.up(queryInterface, Sequelize);
-
-  if (seeders) {
-    for (const { modulo } of carregarEmOrdem('seeders')) await modulo.up(queryInterface, Sequelize);
-  }
-
-  const desfazerMigrations = async () => {
-    for (const { modulo } of [...migrations].reverse()) await modulo.down(queryInterface, Sequelize);
-  };
+  let models;
 
   const desligar = async () => {
-    await models.sequelize.close();
-    await servidor.stop();
-    await pglite.close();
+    try {
+      await models?.sequelize.close();
+    } finally {
+      try {
+        await servidor.stop();
+      } finally {
+        await pglite.close();
+      }
+    }
   };
 
-  return { ...models, queryInterface, desfazerMigrations, desligar };
+  try {
+    await servidor.start();
+
+    process.env.DATABASE_URL = `postgres://postgres:postgres@127.0.0.1:${porta}/postgres`;
+    process.env.NODE_ENV = 'test';
+    process.env.DB_SSL = 'false';
+    process.env.SEED_PASSWORD ||= randomUUID();
+
+    models = await import('../../models/index.js');
+
+    const { Sequelize } = await import('sequelize');
+    const queryInterface = models.sequelize.getQueryInterface();
+
+    const migrations = carregarEmOrdem('migrations');
+
+    for (const { modulo } of migrations) {
+      await modulo.up(queryInterface, Sequelize);
+    }
+
+    if (seeders) {
+      for (const { modulo } of carregarEmOrdem('seeders')) {
+        await modulo.up(queryInterface, Sequelize);
+      }
+    }
+
+    const desfazerMigrations = async () => {
+      for (const { modulo } of [...migrations].reverse()) {
+        await modulo.down(queryInterface, Sequelize);
+      }
+    };
+
+    return { ...models, queryInterface, desfazerMigrations, desligar };
+  } catch (erro) {
+    try {
+      await desligar();
+    } catch {
+      // Preserva o erro original da inicialização.
+    }
+
+    throw erro;
+  }
 }

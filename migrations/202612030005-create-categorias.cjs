@@ -4,7 +4,7 @@ module.exports = {
       id: { type: Sequelize.BIGINT, primaryKey: true, autoIncrement: true, allowNull: false },
       nome: { type: Sequelize.STRING(50), allowNull: false, unique: true },
 
-      
+
       // Percentuais guardados como número: 12.00 significa 12%
       aliquota: { type: Sequelize.DECIMAL(5, 2), allowNull: false },
       comissao: { type: Sequelize.DECIMAL(5, 2), allowNull: false },

@@ -74,7 +74,7 @@ describe('POST /api/pedidos', () => {
     for (const [corpo, mensagem] of casos) {
       const resposta = await chamar('POST', '/pedidos', { token: tokens.ana, corpo });
       assert.equal(resposta.status, 400, JSON.stringify(corpo));
-      assert.equal(resposta.corpo.ok, false);
+      assert.deepEqual(Object.keys(resposta.corpo), ['erros']);
       assert.match(resposta.corpo.erros.join(' '), mensagem, JSON.stringify(corpo));
     }
   });
