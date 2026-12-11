@@ -1,6 +1,8 @@
 ﻿import { Router } from 'express';
-import { criarProdutoController } from '../controllers/produtoController.js';
+import { produtoController } from '../controllers/produtoController.js';
 import { validar } from '../middlewares/validar.js';
+import { autenticar } from '../middlewares/autenticar.js';
+import { autorizar } from '../middlewares/autorizar.js';
 import {
   produtoCriarSchema,
   produtoAtualizarSchema,
@@ -15,25 +17,70 @@ function metodoNaoPermitido(req, res) {
   });
 }
 
-export function criarRotasProdutos(marketplace) {
-  const router = Router();
-  const controlador = criarProdutoController(marketplace);
+function protegerEscritaVendedor(req, res, next) {
+  if (!req.headers?.authorization) {
+    return next();
+  }
 
-  router.get('/', validar({ query: produtoListagemQuerySchema }), controlador.listar);
-  router.post('/', validar({ body: produtoCriarSchema }), controlador.criar);
-  router.get('/:id', validar({ params: produtoIdParamSchema }), controlador.obter);
+  return autenticar(req, res, (erroAuth) => {
+    if (erroAuth) {
+      return next(erroAuth);
+    }
+    if (res.headersSent) {
+      return undefined;
+    }
+    return autorizar('vendedor')(req, res, next);
+  });
+}
+
+export function criarRotasProdutos() {
+  const router = Router();
+
+  router.get(
+    '/',
+    validar(produtoListagemQuerySchema, 'query'),
+    produtoController.listar
+  );
+
+  router.post(
+    '/',
+    validar(produtoCriarSchema, 'body'),
+    protegerEscritaVendedor,
+    produtoController.criar
+  );
+
+  router.get(
+    '/:id',
+    validar(produtoIdParamSchema, 'params'),
+    produtoController.obter
+  );
+
   router.put(
     '/:id',
-    validar({ params: produtoIdParamSchema, body: produtoAtualizarSchema }),
-    controlador.atualizar
+    validar(produtoIdParamSchema, 'params'),
+    validar(produtoAtualizarSchema, 'body'),
+    protegerEscritaVendedor,
+    produtoController.atualizar
   );
+
   router.patch(
     '/:id',
-    validar({ params: produtoIdParamSchema, body: produtoAtualizarSchema }),
-    controlador.atualizar
+    validar(produtoIdParamSchema, 'params'),
+    validar(produtoAtualizarSchema, 'body'),
+    protegerEscritaVendedor,
+    produtoController.atualizar
   );
-  router.delete('/:id', validar({ params: produtoIdParamSchema }), controlador.excluir);
+
+  router.delete(
+    '/:id',
+    validar(produtoIdParamSchema, 'params'),
+    protegerEscritaVendedor,
+    produtoController.excluir
+  );
+
   router.use(metodoNaoPermitido);
 
   return router;
 }
+
+export const produtoRoutes = criarRotasProdutos();

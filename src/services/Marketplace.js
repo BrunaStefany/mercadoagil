@@ -13,7 +13,7 @@ import {
 } from '../data/seed.js';
 import { clienteSchema } from '../schemas/clienteSchema.js';
 import { cupomSchema } from '../schemas/cupomSchema.js';
-import { produtoSchema } from '../schemas/produtoSchema.js';
+import { produtoCriarSchema } from '../schemas/produtoSchema.js';
 import { vendedorSchema } from '../schemas/vendedorSchema.js';
 
 const validar = (schema, entrada) => {
@@ -36,6 +36,12 @@ const procurar = (registros, termo, campos) => {
       campos.some((campo) => String(registro[campo] ?? '').toLocaleLowerCase('pt-BR').includes(busca))
     );
 };
+
+const schemaProdutoMemoria = produtoCriarSchema.extend({
+  categoria: produtoCriarSchema.shape.nome.optional(),
+  categoria_id: produtoCriarSchema.shape.categoria_id.optional(),
+  vendedorId: produtoCriarSchema.shape.categoria_id,
+});
 
 export class Marketplace {
   #clientes = new Map();
@@ -306,11 +312,12 @@ export class Marketplace {
     const vendedorId = Number(entrada.vendedorId);
     if (!this.#vendedores.has(vendedorId)) return erro('O vendedor informado não foi encontrado.');
 
+    const categoria = entrada.categoria ?? (entrada.categoria_id !== undefined ? String(entrada.categoria_id) : '');
     const resposta = this.#criar(
       'produto',
       this.#produtos,
-      { ...entrada, vendedorId },
-      produtoSchema,
+      { ...entrada, categoria, vendedorId },
+      schemaProdutoMemoria,
       (dados) => new Produto(dados),
       (id, produto) => ({
         id,
@@ -350,13 +357,15 @@ export class Marketplace {
       : Number(entrada.vendedorId);
     if (!this.#vendedores.has(vendedorId)) return erro('O vendedor informado não foi encontrado.');
 
+    const categoria = entrada.categoria
+      ?? (entrada.categoria_id !== undefined ? String(entrada.categoria_id) : atual.modelo.categoria);
     const { estoque: estoqueIgnorado, ...alteracoes } = entrada;
     const resposta = this.#atualizar(
       this.#produtos,
       chave,
       'Produto',
-      { ...alteracoes, vendedorId },
-      produtoSchema,
+      { ...alteracoes, categoria, vendedorId },
+      schemaProdutoMemoria,
       {
         nome: atual.modelo.nome,
         preco: atual.modelo.preco,
