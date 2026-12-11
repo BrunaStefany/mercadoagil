@@ -1,28 +1,37 @@
 import { criarCupomSchema, idCupomSchema } from '../schemas/cupons.js';
 
-// Controlador: recebe a requisição, valida a entrada e pede ao Marketplace.
-// Não tem regra de negócio aqui (o menu/rota só lê e mostra, como no README).
+// Controlador: valida a entrada e chama o repositório (Sequelize).
+// As regras de validade, tipo e limites ficam no cupomSchema.
+
+// Carregado sob demanda: importar o repositório logo de início abriria a conexão
+// com o banco ao importar app.js. Assim o app (Swagger, legado, testes) sobe sem banco.
+const carregarRepositorio = () => import('../repositories/cuponsRepository.js');
 
 const erroValidacao = (res, erros) => res.status(400).json({ ok: false, erros });
 
-export function criarControladorCupons(marketplace) {
+// motivo do repositório -> status HTTP
+const STATUS = { validacao: 400, nao_encontrado: 404, conflito: 409 };
+
+const responder = (res, resultado, sucesso = 200) =>
+  res.status(resultado.ok ? sucesso : STATUS[resultado.motivo] ?? 400).json(resultado);
+
+export function criarControladorCupons() {
   return {
-    listar(req, res) {
+    async listar(req, res) {
+      const cupons = await carregarRepositorio();
       const busca = Array.isArray(req.query.busca) ? req.query.busca[0] : req.query.busca;
-      const resultado = marketplace.listarCupons(busca);
-      return res.status(200).json(resultado);
+      return responder(res, await cupons.listarCupons({ busca }));
     },
 
-    obter(req, res) {
+    async obter(req, res) {
       const id = idCupomSchema.safeParse(req.params.id);
       if (!id.success) return erroValidacao(res, [id.error.issues[0].message]);
 
-      const resultado = marketplace.buscarCupom(id.data);
-      return res.status(resultado.ok ? 200 : 404).json(resultado);
+      const cupons = await carregarRepositorio();
+      return responder(res, await cupons.buscarCupom(id.data));
     },
 
-    criar(req, res) {
-      // valida antes de chamar o Marketplace: a mensagem fica padronizada
+    async criar(req, res) {
       const entrada = criarCupomSchema.safeParse(req.body ?? {});
       if (!entrada.success) {
         return erroValidacao(
@@ -33,16 +42,16 @@ export function criarControladorCupons(marketplace) {
         );
       }
 
-      const resultado = marketplace.cadastrarCupom(req.body ?? {});
-      return res.status(resultado.ok ? 201 : 400).json(resultado);
+      const cupons = await carregarRepositorio();
+      return responder(res, await cupons.criarCupom(entrada.data), 201);
     },
 
-    excluir(req, res) {
+    async excluir(req, res) {
       const id = idCupomSchema.safeParse(req.params.id);
       if (!id.success) return erroValidacao(res, [id.error.issues[0].message]);
 
-      const resultado = marketplace.excluirCupom(id.data);
-      return res.status(resultado.ok ? 200 : 404).json(resultado);
+      const cupons = await carregarRepositorio();
+      return responder(res, await cupons.excluirCupom(id.data));
     },
   };
 }
