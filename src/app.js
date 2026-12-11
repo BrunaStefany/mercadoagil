@@ -1,54 +1,54 @@
-import express from 'express';
-import { Marketplace } from './services/Marketplace.js';
-import { criarRotasLegado } from './routes/legado.js';
 
-export function criarApp(
-  marketplace = new Marketplace({ carregarDadosIniciais: true })
-) {
+import express from 'express';
+
+import rotasAutenticacao from './routes/authRoutes.js';
+import rotasRelatorios from './routes/relatoriosRoutes.js';
+import { registrarLog } from './middlewares/log.js';
+import { configurarSwagger } from './swagger/index.js';
+import {
+  rotaNaoEncontrada,
+  tratarErros,
+} from './middlewares/erros.js';
+
+export function criarApp() {
   const app = express();
 
   app.disable('x-powered-by');
+  app.use(registrarLog);
   app.use(express.json({ limit: '1mb' }));
 
+  /**
+   * @openapi
+   * /:
+   *   get:
+   *     tags: [API]
+   *     summary: Identifica a API
+   *     security: []
+   *     responses:
+   *       200:
+   *         description: API disponível
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: object
+   *               properties:
+   *                 nome:
+   *                   type: string
+   *                   example: MercadoÁgil 2.0
+   */
   app.get('/', (req, res) => {
     return res.json({
       nome: 'MercadoÁgil 2.0',
     });
   });
 
-  app.use('/api', criarRotasLegado(marketplace));
+  configurarSwagger(app);
 
-  app.use((req, res) => {
-    return res.status(404).json({
-      ok: false,
-      erros: ['Rota não encontrada.'],
-    });
-  });
+  app.use('/api/auth', rotasAutenticacao);
+  app.use('/api/relatorios', rotasRelatorios);
 
-  app.use((erro, req, res, next) => {
-    if (res.headersSent) {
-      return next(erro);
-    }
-
-    if (erro.type === 'entity.parse.failed') {
-      return res.status(400).json({
-        ok: false,
-        erros: ['O corpo da requisição precisa ser um JSON válido.'],
-      });
-    }
-
-    if (erro.type === 'entity.too.large') {
-      return res.status(413).json({
-        ok: false,
-        erros: ['O corpo da requisição excede o limite de 1 MB.'],
-      });
-    }
-
-    return res.status(500).json({
-      ok: false,
-      erros: ['Erro interno do servidor.'],
-    });
-  });
+  app.use(rotaNaoEncontrada);
+  app.use(tratarErros);
 
   return app;
 }
