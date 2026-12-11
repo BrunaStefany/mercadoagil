@@ -29,7 +29,7 @@ export const produtoListagemQuerySchema = z.object({
   vendedor_id: idPositivoSchema.optional(),
 });
 
-export const produtoCriarSchema = z.object({
+const produtoCamposSchema = z.object({
   nome: z
     .string({ message: 'O nome do produto é obrigatório.' })
     .trim()
@@ -43,6 +43,7 @@ export const produtoCriarSchema = z.object({
   estoque: z.coerce
     .number({ message: 'O estoque deve ser um número.' })
     .int('O estoque deve ser um número inteiro.')
+
     .min(0, 'O estoque deve ser maior ou igual a zero.')
     .max(2147483647, 'O estoque excede o limite permitido.')
     .optional()
@@ -51,7 +52,11 @@ export const produtoCriarSchema = z.object({
   vendedorId: vendedorIdInvalidoSchema,
 });
 
-export const produtoAtualizarSchema = produtoCriarSchema
+export const produtoCriarSchema = produtoCamposSchema.extend({
+  estoque: produtoCamposSchema.shape.estoque.default(0),
+});
+
+export const produtoAtualizarSchema = produtoCamposSchema
   .partial()
   .refine((dados) => Object.keys(dados).length > 0, {
     message: 'Informe ao menos um campo para atualizar o produto.',
