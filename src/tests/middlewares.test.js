@@ -158,23 +158,8 @@ test('Middlewares da API', async (t) => {
       rota: '/api/produtos/1',
       corpo: { vendedorId: idInvalido },
     },
-    {
-      nome: 'Rejeita clienteId inválido no pedido',
-      metodo: 'POST',
-      rota: '/api/pedidos',
-      corpo: { clienteId: idInvalido },
-    },
-    {
-      nome: 'Rejeita produtoId inválido no item do pedido',
-      metodo: 'POST',
-      rota: '/api/pedidos',
-      corpo: {
-        clienteId: 1,
-        itens: [
-          { produtoId: idInvalido, quantidade: 1 },
-        ],
-      },
-    },
+    // Os casos de pedido foram para src/tests/pedidos-api.test.js: as rotas de
+    // pedidos agora exigem JWT (401 sem token) e o clienteId vem do token (#15).
   ];
 
   for (const caso of casosInvalidos) {

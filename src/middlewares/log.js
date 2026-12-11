@@ -9,6 +9,10 @@ function identificarRota(caminho) {
   const relatorio = /^\/api\/relatorios\/(faturamento|por-categoria|repasse|top-produtos)\/?$/i.exec(caminho);
   if (relatorio) return '/api/relatorios/' + relatorio[1].toLowerCase();
 
+  // Ações de pedido (#15/#20): o id continua mascarado.
+  const acaoPedido = /^\/api\/pedidos\/[^/]+\/(cupons|confirmar|cancelar)\/?$/i.exec(caminho);
+  if (acaoPedido) return `/api/pedidos/:id/${acaoPedido[1].toLowerCase()}`;
+
   const correspondencia = /^\/api\/(clientes|vendedores|produtos|cupons|pedidos)(?:\/([^/]+))?\/?$/i.exec(caminho);
 
   if (!correspondencia) return '/rota-nao-identificada';
