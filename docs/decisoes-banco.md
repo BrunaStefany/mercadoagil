@@ -9,8 +9,8 @@ O PostgreSQL atende bem esse cenário por três motivos:
 
 - **Integridade referencial:** chaves estrangeiras impedem itens de pedido
   órfãos ou produtos inexistentes.
-- **Transações (ACID):** criar o pedido e baixar o estoque acontecem juntos ou
-  não acontecem, evitando venda de produto sem saldo.
+- **Transações (ACID):** a confirmação do pedido e a baixa do estoque acontecem
+  na mesma transação, evitando venda de produto sem saldo.
 - **Consultas e relatórios:** JOINs e agregações (`SUM`, `GROUP BY`) respondem
   direto a perguntas como "vendas por produto no mês".
 
