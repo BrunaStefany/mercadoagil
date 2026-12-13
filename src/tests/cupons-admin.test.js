@@ -83,6 +83,7 @@ describe('acesso', () => {
   test('PUT responde 405 para admin (fora desta entrega)', async () => {
     const resposta = await chamar('PUT', '/1', { papel: 'admin', corpo: { valor: 5 } });
     assert.equal(resposta.status, 405);
+    assert.deepEqual(await resposta.json(), { erros: ['Método não permitido para este recurso.'] });
   });
 });
 
@@ -110,7 +111,9 @@ describe('listagem e busca', () => {
 
   test('id inválido na busca: 400; id inexistente: 404', async () => {
     assert.equal((await chamar('GET', '/abc', { papel: 'admin' })).status, 400);
-    assert.equal((await chamar('GET', '/9999', { papel: 'admin' })).status, 404);
+    const resposta = await chamar('GET', '/9999', { papel: 'admin' });
+    assert.equal(resposta.status, 404);
+    assert.deepEqual(await resposta.json(), { erros: ['Cupom não encontrado.'] });
   });
 });
 
@@ -146,6 +149,7 @@ describe('cadastro', () => {
     });
     assert.equal(resposta.status, 400);
     const corpo = await resposta.json();
+    assert.deepEqual(Object.keys(corpo), ['erros']);
     assert.ok(corpo.erros.some((e) => e.includes('futura')));
     assert.equal(await banco.CupomModel.count({ where: { codigo: 'VENCIDO10' } }), 0);
   });
@@ -161,6 +165,7 @@ describe('cadastro', () => {
   test('código repetido é recusado: 409', async () => {
     const resposta = await chamar('POST', '', { papel: 'admin', corpo: cupomValido });
     assert.equal(resposta.status, 409);
+    assert.deepEqual(await resposta.json(), { erros: ['Já existe um cupom cadastrado com esse código.'] });
   });
 
   test('valor acima do limite do banco é recusado: 400, sem erro 500', async () => {

@@ -83,6 +83,7 @@ describe('POST /api/pedidos', () => {
     const antes = await banco.PedidoModel.count();
     const resposta = await criarPedido(tokens.ana, [{ produtoId: 999, quantidade: 1 }]);
     assert.equal(resposta.status, 404);
+    assert.deepEqual(Object.keys(resposta.corpo), ['erros']);
     assert.match(resposta.corpo.erros[0], /Produto 999 não encontrado/);
     assert.equal(await banco.PedidoModel.count(), antes);
   });
@@ -120,6 +121,13 @@ describe('GET /api/pedidos e /api/pedidos/:id', () => {
   test('filtro de status inválido: 400', async () => {
     const resposta = await chamar('GET', '/pedidos?status=pago', { token: tokens.ana });
     assert.equal(resposta.status, 400);
+    assert.deepEqual(resposta.corpo, { erros: ['status precisa ser: aberto, confirmado, cancelado.'] });
+  });
+
+  test('método não permitido: 405 com o corpo de erro padrão', async () => {
+    const resposta = await chamar('PUT', '/pedidos', { token: tokens.ana });
+    assert.equal(resposta.status, 405);
+    assert.deepEqual(resposta.corpo, { erros: ['Método não permitido para esta rota de pedidos.'] });
   });
 
   test('dono e admin consultam; outro cliente recebe 403', async () => {
@@ -160,6 +168,7 @@ describe('POST /api/pedidos/:id/cupons', () => {
     // regras de combinação: 409
     const repetido = await chamar('POST', `/pedidos/${id}/cupons`, { token: tokens.ana, corpo: { codigo: 'PDA15' } });
     assert.equal(repetido.status, 409);
+    assert.deepEqual(Object.keys(repetido.corpo), ['erros']);
     const terceiro = await chamar('POST', `/pedidos/${id}/cupons`, { token: tokens.ana, corpo: { codigo: 'FRETEZERO' } });
     assert.equal(terceiro.status, 409);
     assert.match(terceiro.corpo.erros.join(' '), /Máximo de 2 cupons|não é cumulativo/);
