@@ -28,6 +28,179 @@ function metodoNaoPermitido(req, res) {
  *       type: http
  *       scheme: bearer
  *       bearerFormat: JWT
+ *   examples:
+ *     PedidoCriado:
+ *       summary: 'Pedido aberto, sem cupons'
+ *       value:
+ *         ok: true
+ *         dados:
+ *           id: 1
+ *           clienteId: 1
+ *           status: aberto
+ *           itens:
+ *             - { produtoId: 1, nome: Mouse, categoria: eletronicos, vendedorId: 1, quantidade: 1, precoUnitario: 120 }
+ *             - { produtoId: 4, nome: 'Livro de JavaScript', categoria: livros, vendedorId: 2, quantidade: 1, precoUnitario: 80 }
+ *           cupons: []
+ *           subtotal: 200
+ *           descontos: 0
+ *           frete: 28
+ *           total: 228
+ *           tributosAproximados: 14.4
+ *           comissaoTotal: 21.6
+ *           repasses:
+ *             - { vendedorId: 1, valorBruto: 120, comissao: 9.6, valorRepasse: 110.4 }
+ *             - { vendedorId: 2, valorBruto: 80, comissao: 12, valorRepasse: 68 }
+ *           criadoEm: '2026-12-13T13:00:00.000Z'
+ *           atualizadoEm: '2026-12-13T13:00:00.000Z'
+ *     PedidoComPrimeiroCupom:
+ *       summary: 'Pedido aberto após BEMVINDO10'
+ *       value:
+ *         ok: true
+ *         dados:
+ *           id: 1
+ *           clienteId: 1
+ *           status: aberto
+ *           itens:
+ *             - { produtoId: 1, nome: Mouse, categoria: eletronicos, vendedorId: 1, quantidade: 1, precoUnitario: 120 }
+ *             - { produtoId: 4, nome: 'Livro de JavaScript', categoria: livros, vendedorId: 2, quantidade: 1, precoUnitario: 80 }
+ *           cupons:
+ *             - { codigo: BEMVINDO10, tipo: percentual, valorDescontoAplicado: 20 }
+ *           subtotal: 200
+ *           descontos: 20
+ *           frete: 28
+ *           total: 208
+ *           tributosAproximados: 14.4
+ *           comissaoTotal: 21.6
+ *           repasses:
+ *             - { vendedorId: 1, valorBruto: 120, comissao: 9.6, valorRepasse: 110.4 }
+ *             - { vendedorId: 2, valorBruto: 80, comissao: 12, valorRepasse: 68 }
+ *           criadoEm: '2026-12-13T13:00:00.000Z'
+ *           atualizadoEm: '2026-12-13T13:00:10.000Z'
+ *     PedidoComDoisCupons:
+ *       summary: 'Pedido aberto após PDA15'
+ *       value:
+ *         ok: true
+ *         dados:
+ *           id: 1
+ *           clienteId: 1
+ *           status: aberto
+ *           itens:
+ *             - { produtoId: 1, nome: Mouse, categoria: eletronicos, vendedorId: 1, quantidade: 1, precoUnitario: 120 }
+ *             - { produtoId: 4, nome: 'Livro de JavaScript', categoria: livros, vendedorId: 2, quantidade: 1, precoUnitario: 80 }
+ *           cupons:
+ *             - { codigo: BEMVINDO10, tipo: percentual, valorDescontoAplicado: 20 }
+ *             - { codigo: PDA15, tipo: fixo, valorDescontoAplicado: 15 }
+ *           subtotal: 200
+ *           descontos: 35
+ *           frete: 28
+ *           total: 193
+ *           tributosAproximados: 14.4
+ *           comissaoTotal: 21.6
+ *           repasses:
+ *             - { vendedorId: 1, valorBruto: 120, comissao: 9.6, valorRepasse: 110.4 }
+ *             - { vendedorId: 2, valorBruto: 80, comissao: 12, valorRepasse: 68 }
+ *           criadoEm: '2026-12-13T13:00:00.000Z'
+ *           atualizadoEm: '2026-12-13T13:00:20.000Z'
+ *     PedidoConfirmado:
+ *       summary: 'Pedido de aceite confirmado'
+ *       value:
+ *         ok: true
+ *         dados:
+ *           id: 1
+ *           clienteId: 1
+ *           status: confirmado
+ *           itens:
+ *             - { produtoId: 1, nome: Mouse, categoria: eletronicos, vendedorId: 1, quantidade: 1, precoUnitario: 120 }
+ *             - { produtoId: 4, nome: 'Livro de JavaScript', categoria: livros, vendedorId: 2, quantidade: 1, precoUnitario: 80 }
+ *           cupons:
+ *             - { codigo: BEMVINDO10, tipo: percentual, valorDescontoAplicado: 20 }
+ *             - { codigo: PDA15, tipo: fixo, valorDescontoAplicado: 15 }
+ *           subtotal: 200
+ *           descontos: 35
+ *           frete: 28
+ *           total: 193
+ *           tributosAproximados: 14.4
+ *           comissaoTotal: 21.6
+ *           repasses:
+ *             - { vendedorId: 1, valorBruto: 120, comissao: 9.6, valorRepasse: 110.4 }
+ *             - { vendedorId: 2, valorBruto: 80, comissao: 12, valorRepasse: 68 }
+ *           criadoEm: '2026-12-13T13:00:00.000Z'
+ *           atualizadoEm: '2026-12-13T13:00:30.000Z'
+ *     PedidoCanceladoAposConfirmacao:
+ *       summary: 'Cancelado após confirmação, com devolução do estoque'
+ *       value:
+ *         ok: true
+ *         dados:
+ *           id: 1
+ *           clienteId: 1
+ *           status: cancelado
+ *           itens:
+ *             - { produtoId: 1, nome: Mouse, categoria: eletronicos, vendedorId: 1, quantidade: 1, precoUnitario: 120 }
+ *             - { produtoId: 4, nome: 'Livro de JavaScript', categoria: livros, vendedorId: 2, quantidade: 1, precoUnitario: 80 }
+ *           cupons:
+ *             - { codigo: BEMVINDO10, tipo: percentual, valorDescontoAplicado: 20 }
+ *             - { codigo: PDA15, tipo: fixo, valorDescontoAplicado: 15 }
+ *           subtotal: 200
+ *           descontos: 35
+ *           frete: 28
+ *           total: 193
+ *           tributosAproximados: 14.4
+ *           comissaoTotal: 21.6
+ *           repasses:
+ *             - { vendedorId: 1, valorBruto: 120, comissao: 9.6, valorRepasse: 110.4 }
+ *             - { vendedorId: 2, valorBruto: 80, comissao: 12, valorRepasse: 68 }
+ *           criadoEm: '2026-12-13T13:00:00.000Z'
+ *           atualizadoEm: '2026-12-13T13:00:40.000Z'
+ *           estoqueDevolvido: true
+ *     PedidoCanceladoEmAberto:
+ *       summary: 'Cancelado antes da confirmação, sem devolução do estoque'
+ *       value:
+ *         ok: true
+ *         dados:
+ *           id: 2
+ *           clienteId: 1
+ *           status: cancelado
+ *           itens:
+ *             - { produtoId: 1, nome: Mouse, categoria: eletronicos, vendedorId: 1, quantidade: 1, precoUnitario: 120 }
+ *             - { produtoId: 4, nome: 'Livro de JavaScript', categoria: livros, vendedorId: 2, quantidade: 1, precoUnitario: 80 }
+ *           cupons: []
+ *           subtotal: 0
+ *           descontos: 0
+ *           frete: 0
+ *           total: 0
+ *           tributosAproximados: 14.4
+ *           comissaoTotal: 21.6
+ *           repasses:
+ *             - { vendedorId: 1, valorBruto: 120, comissao: 9.6, valorRepasse: 110.4 }
+ *             - { vendedorId: 2, valorBruto: 80, comissao: 12, valorRepasse: 68 }
+ *           criadoEm: '2026-12-13T13:01:00.000Z'
+ *           atualizadoEm: '2026-12-13T13:01:10.000Z'
+ *           estoqueDevolvido: false
+ *     PedidosListados:
+ *       summary: 'Lista com um pedido confirmado'
+ *       value:
+ *         ok: true
+ *         dados:
+ *           - id: 1
+ *             clienteId: 1
+ *             status: confirmado
+ *             itens:
+ *               - { produtoId: 1, nome: Mouse, categoria: eletronicos, vendedorId: 1, quantidade: 1, precoUnitario: 120 }
+ *               - { produtoId: 4, nome: 'Livro de JavaScript', categoria: livros, vendedorId: 2, quantidade: 1, precoUnitario: 80 }
+ *             cupons:
+ *               - { codigo: BEMVINDO10, tipo: percentual, valorDescontoAplicado: 20 }
+ *               - { codigo: PDA15, tipo: fixo, valorDescontoAplicado: 15 }
+ *             subtotal: 200
+ *             descontos: 35
+ *             frete: 28
+ *             total: 193
+ *             tributosAproximados: 14.4
+ *             comissaoTotal: 21.6
+ *             repasses:
+ *               - { vendedorId: 1, valorBruto: 120, comissao: 9.6, valorRepasse: 110.4 }
+ *               - { vendedorId: 2, valorBruto: 80, comissao: 12, valorRepasse: 68 }
+ *             criadoEm: '2026-12-13T13:00:00.000Z'
+ *             atualizadoEm: '2026-12-13T13:00:30.000Z'
  *   schemas:
  *     ItemPedidoEntrada:
  *       type: object
@@ -61,20 +234,21 @@ function metodoNaoPermitido(req, res) {
  *     Pedido:
  *       type: object
  *       description: >
- *         Aberto: valores previstos, calculados na hora. Confirmado ou cancelado:
- *         valores gravados na confirmação. O CPF do cliente nunca é retornado.
+ *         Aberto: valores previstos, calculados na hora. Confirmado: valores gravados na confirmação.
+ *         Cancelado: conserva os valores gravados, que são zero se não houve confirmação.
+ *         O CPF do cliente nunca é retornado.
  *       properties:
  *         id: { type: integer, example: 1 }
  *         clienteId: { type: integer, example: 1 }
  *         status: { type: string, enum: [aberto, confirmado, cancelado] }
  *         itens: { type: array, items: { $ref: '#/components/schemas/ItemPedido' } }
  *         cupons: { type: array, items: { $ref: '#/components/schemas/CupomDoPedido' } }
- *         subtotal: { type: number, nullable: true, example: 200 }
- *         descontos: { type: number, nullable: true, example: 35 }
- *         frete: { type: number, nullable: true, example: 28 }
- *         total: { type: number, nullable: true, example: 193 }
- *         tributosAproximados: { type: number, description: 'Informativo: não soma no total', example: 14.4 }
- *         comissaoTotal: { type: number, example: 21.6 }
+ *         subtotal: { type: number, nullable: true }
+ *         descontos: { type: number, nullable: true }
+ *         frete: { type: number, nullable: true }
+ *         total: { type: number, nullable: true }
+ *         tributosAproximados: { type: number, description: 'Informativo: não soma no total' }
+ *         comissaoTotal: { type: number }
  *         repasses: { type: array, items: { $ref: '#/components/schemas/Repasse' } }
  *         avisos: { type: array, items: { type: string }, description: Só aparece se os valores não puderem ser calculados }
  *         criadoEm: { type: string, format: date-time }
@@ -140,6 +314,8 @@ export function criarRotasPedidos() {
    *               properties:
    *                 ok: { type: boolean, example: true }
    *                 dados: { type: array, items: { $ref: '#/components/schemas/Pedido' } }
+   *             examples:
+   *               lista: { $ref: '#/components/examples/PedidosListados' }
    *       400: { $ref: '#/components/responses/EntradaInvalida' }
    *       401: { $ref: '#/components/responses/NaoAutenticado' }
    *       403: { $ref: '#/components/responses/SemPermissao' }
@@ -166,7 +342,13 @@ export function criarRotasPedidos() {
    *           example:
    *             itens: [{ produtoId: 1, quantidade: 1 }, { produtoId: 4, quantidade: 1 }]
    *     responses:
-   *       201: { description: Pedido criado, content: { application/json: { schema: { $ref: '#/components/schemas/RespostaPedido' } } } }
+   *       201:
+   *         description: Pedido criado
+   *         content:
+   *           application/json:
+   *             schema: { $ref: '#/components/schemas/RespostaPedido' }
+   *             examples:
+   *               criado: { $ref: '#/components/examples/PedidoCriado' }
    *       400: { $ref: '#/components/responses/EntradaInvalida' }
    *       401: { $ref: '#/components/responses/NaoAutenticado' }
    *       403: { $ref: '#/components/responses/SemPermissao' }
@@ -185,7 +367,13 @@ export function criarRotasPedidos() {
    *     security: [{ bearerAuth: [] }]
    *     parameters: [{ $ref: '#/components/parameters/IdPedido' }]
    *     responses:
-   *       200: { description: Pedido, content: { application/json: { schema: { $ref: '#/components/schemas/RespostaPedido' } } } }
+   *       200:
+   *         description: Pedido
+   *         content:
+   *           application/json:
+   *             schema: { $ref: '#/components/schemas/RespostaPedido' }
+   *             examples:
+   *               confirmado: { $ref: '#/components/examples/PedidoConfirmado' }
    *       400: { $ref: '#/components/responses/EntradaInvalida' }
    *       401: { $ref: '#/components/responses/NaoAutenticado' }
    *       403: { $ref: '#/components/responses/SemPermissao' }
@@ -213,9 +401,23 @@ export function criarRotasPedidos() {
    *             required: [codigo]
    *             additionalProperties: false
    *             properties:
-   *               codigo: { type: string, example: PDA15 }
+   *               codigo: { type: string }
+   *           examples:
+   *             primeiroCupom:
+   *               summary: Aplicar BEMVINDO10
+   *               value: { codigo: BEMVINDO10 }
+   *             segundoCupom:
+   *               summary: Aplicar PDA15 após BEMVINDO10
+   *               value: { codigo: PDA15 }
    *     responses:
-   *       200: { description: Pedido com o cupom aplicado, content: { application/json: { schema: { $ref: '#/components/schemas/RespostaPedido' } } } }
+   *       200:
+   *         description: Pedido aberto com o cupom aplicado
+   *         content:
+   *           application/json:
+   *             schema: { $ref: '#/components/schemas/RespostaPedido' }
+   *             examples:
+   *               primeiroCupom: { $ref: '#/components/examples/PedidoComPrimeiroCupom' }
+   *               segundoCupom: { $ref: '#/components/examples/PedidoComDoisCupons' }
    *       400: { $ref: '#/components/responses/EntradaInvalida' }
    *       401: { $ref: '#/components/responses/NaoAutenticado' }
    *       403: { $ref: '#/components/responses/SemPermissao' }
@@ -237,7 +439,13 @@ export function criarRotasPedidos() {
    *     security: [{ bearerAuth: [] }]
    *     parameters: [{ $ref: '#/components/parameters/IdPedido' }]
    *     responses:
-   *       200: { description: Pedido confirmado, content: { application/json: { schema: { $ref: '#/components/schemas/RespostaPedido' } } } }
+   *       200:
+   *         description: Pedido confirmado
+   *         content:
+   *           application/json:
+   *             schema: { $ref: '#/components/schemas/RespostaPedido' }
+   *             examples:
+   *               confirmado: { $ref: '#/components/examples/PedidoConfirmado' }
    *       400: { $ref: '#/components/responses/EntradaInvalida' }
    *       401: { $ref: '#/components/responses/NaoAutenticado' }
    *       403: { $ref: '#/components/responses/SemPermissao' }
@@ -277,7 +485,10 @@ export function criarRotasPedidos() {
    *                     - $ref: '#/components/schemas/Pedido'
    *                     - type: object
    *                       properties:
-   *                         estoqueDevolvido: { type: boolean, example: true }
+   *                         estoqueDevolvido: { type: boolean }
+   *             examples:
+   *               aposConfirmacao: { $ref: '#/components/examples/PedidoCanceladoAposConfirmacao' }
+   *               emAberto: { $ref: '#/components/examples/PedidoCanceladoEmAberto' }
    *       400: { $ref: '#/components/responses/EntradaInvalida' }
    *       401: { $ref: '#/components/responses/NaoAutenticado' }
    *       403: { $ref: '#/components/responses/SemPermissao' }
