@@ -6,6 +6,7 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { subirApiDeTeste } from './support/apiPedidosTeste.js';
+import { documentoSwagger } from '../swagger/index.js';
 
 let api;
 let banco;
@@ -198,4 +199,53 @@ describe('Issue #20: cancelamento e regras de status', () => {
     assert.ok(linhas.includes('POST /api/pedidos/:id/confirmar - 404'), linhas.join(' | '));
     assert.ok(linhas.every((linha) => !linha.includes('424242')));
   });
+});
+
+test('Os exemplos OpenAPI de pedidos correspondem às respostas do cenário de aceite', async () => {
+  const token = tokens.ana;
+  const itens = [{ produtoId: 1, quantidade: 1 }, { produtoId: 4, quantidade: 1 }];
+
+  function normalizarPedido({ id, criadoEm, atualizadoEm, ...pedido }) {
+    assert.ok(Number.isSafeInteger(id) && id > 0);
+    assert.equal(new Date(criadoEm).toISOString(), criadoEm);
+    assert.equal(new Date(atualizadoEm).toISOString(), atualizadoEm);
+    return pedido;
+  }
+
+  function normalizarResposta({ dados, ...resposta }) {
+    return {
+      ...resposta,
+      dados: Array.isArray(dados) ? dados.map(normalizarPedido) : normalizarPedido(dados),
+    };
+  }
+
+  function conferir(resposta, rota, metodo, status, nome) {
+    assert.equal(resposta.status, status);
+    const media = documentoSwagger.paths[rota][metodo].responses[status].content['application/json'];
+    const referencia = media.examples[nome].$ref;
+    const exemplo = documentoSwagger.components.examples[referencia.split('/').at(-1)].value;
+    assert.deepEqual(normalizarResposta(exemplo), normalizarResposta(resposta.corpo));
+  }
+
+  const criado = await chamar('POST', '/pedidos', { token, corpo: { itens } });
+  conferir(criado, '/api/pedidos', 'post', 201, 'criado');
+  const id = criado.corpo.dados.id;
+  const rota = `/pedidos/${id}`;
+  const primeiroCupom = await chamar('POST', `${rota}/cupons`, { token, corpo: { codigo: 'BEMVINDO10' } });
+  conferir(primeiroCupom, '/api/pedidos/{id}/cupons', 'post', 200, 'primeiroCupom');
+  const segundoCupom = await chamar('POST', `${rota}/cupons`, { token, corpo: { codigo: 'PDA15' } });
+  conferir(segundoCupom, '/api/pedidos/{id}/cupons', 'post', 200, 'segundoCupom');
+
+  const confirmado = await confirmar(id, token);
+  conferir(confirmado, '/api/pedidos/{id}/confirmar', 'post', 200, 'confirmado');
+  assert.equal(confirmado.corpo.dados.total, 193);
+  conferir(await chamar('GET', rota, { token }), '/api/pedidos/{id}', 'get', 200, 'confirmado');
+
+  const lista = await chamar('GET', '/pedidos?status=confirmado', { token });
+  lista.corpo.dados = lista.corpo.dados.filter((pedido) => pedido.id === id);
+  conferir(lista, '/api/pedidos', 'get', 200, 'lista');
+
+  conferir(await cancelar(id, token), '/api/pedidos/{id}/cancelar', 'post', 200, 'aposConfirmacao');
+  const outroId = await novoPedido(itens, [], token);
+  conferir(await cancelar(outroId, token), '/api/pedidos/{id}/cancelar', 'post', 200, 'emAberto');
 });
