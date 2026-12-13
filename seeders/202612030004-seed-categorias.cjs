@@ -21,7 +21,7 @@ const categoriasDemo = [
 
 module.exports = {
   async up(queryInterface) {
-    verificarAmbiente();
+    if (process.env.NODE_ENV !== 'production') verificarAmbiente();
 
     await queryInterface.bulkInsert('categorias', [
       { nome: 'eletronicos', aliquota: 12.0, comissao: 8.0 },
