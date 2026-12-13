@@ -120,8 +120,7 @@ test('Catálogo de produtos com Sequelize e permissões por vendedor', async (t)
 
   await t.test('o catálogo acompanha o estoque do pedido e preserva a referência', async () => {
     const perfil = await banco.ClienteModel.findOne();
-    const { buscarPedido, cancelarPedido, confirmarPedido, criarPedido } = await import('../repositories/pedidosRepository.js');
-    const { calcularPedido } = await import('../services/pedidosCalculo.js');
+    const { cancelarPedido, confirmarPedido, criarPedido } = await import('../repositories/pedidosRepository.js');
     const pedido = await criarPedido({
       clienteId: Number(perfil.id),
       itens: [{ produtoId: Number(mouse.id), quantidade: 1 }],
@@ -130,10 +129,7 @@ test('Catálogo de produtos com Sequelize e permissões por vendedor', async (t)
     const id = pedido.dados.id;
     assert.equal((await chamar(rotaMouse, { metodo: 'DELETE', token: vendedor })).status, 409);
 
-    const calculo = calcularPedido(await buscarPedido(id));
-    assert.equal(calculo.ok, true);
-    const { subtotal, descontoTotal, frete, total } = calculo.dados;
-    assert.equal((await confirmarPedido(id, { subtotal, descontos: descontoTotal, frete, total })).ok, true);
+    assert.equal((await confirmarPedido(id)).ok, true);
     assert.equal((await chamar(rotaMouse)).corpo.dados.estoque, mouse.estoque - 1);
 
     assert.equal((await cancelarPedido(id)).ok, true);

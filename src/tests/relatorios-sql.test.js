@@ -15,7 +15,6 @@ before(async () => {
   relatorios = await import('../services/relatoriosSql.js');
 
   const repo = await import('../repositories/pedidosRepository.js');
-  const { calcularPedido } = await import('../services/pedidosCalculo.js');
 
   const criado = await repo.criarPedido({
     clienteId: 1,
@@ -29,21 +28,10 @@ before(async () => {
 
   const id = criado.dados.id;
 
-  await repo.vincularCupom(id, 1);
-  await repo.vincularCupom(id, 2);
+  await repo.vincularCupom(id, 'BEMVINDO10');
+  await repo.vincularCupom(id, 'PDA15');
 
-  const calculo = calcularPedido(await repo.buscarPedido(id));
-  assert.equal(calculo.ok, true);
-
-  const { subtotal, descontoTotal, frete, total, descontosPorCupom } = calculo.dados;
-
-  const confirmado = await repo.confirmarPedido(id, {
-    subtotal,
-    descontos: descontoTotal,
-    frete,
-    total,
-    descontosPorCupom,
-  });
+  const confirmado = await repo.confirmarPedido(id);
 
   assert.equal(confirmado.ok, true);
   assert.equal(confirmado.dados.total, 193);
@@ -139,7 +127,6 @@ test('Cliente não acessa relatórios', async () => {
 
 test('Top 3 limita o resultado aos três produtos mais vendidos', async () => {
   const repo = await import('../repositories/pedidosRepository.js');
-  const { calcularPedido } = await import('../services/pedidosCalculo.js');
 
   const criado = await repo.criarPedido({
     clienteId: 1,
@@ -152,19 +139,7 @@ test('Top 3 limita o resultado aos três produtos mais vendidos', async () => {
   assert.equal(criado.ok, true);
 
   const id = criado.dados.id;
-  const calculo = calcularPedido(await repo.buscarPedido(id));
-
-  assert.equal(calculo.ok, true);
-
-  const { subtotal, descontoTotal, frete, total, descontosPorCupom } = calculo.dados;
-
-  const confirmado = await repo.confirmarPedido(id, {
-    subtotal,
-    descontos: descontoTotal,
-    frete,
-    total,
-    descontosPorCupom,
-  });
+  const confirmado = await repo.confirmarPedido(id);
 
   assert.equal(confirmado.ok, true);
 
