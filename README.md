@@ -1,4 +1,4 @@
-# 🛒 MercadoÁgil: Microsserviço de Pedidos
+# 🛒 MercadoÁgil 2.0 — API de Pedidos
 
 ![Node.js](https://img.shields.io/badge/Node.js-22-339933?logo=nodedotjs&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/JavaScript-ES%20Modules-F7DF1E?logo=javascript&logoColor=black)
@@ -6,62 +6,29 @@
 ![Testes](https://img.shields.io/badge/testes-npm%20test-43853D)
 ![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT-blue)
 
-Serviço de pedidos de um marketplace, feito em JavaScript puro com Node.js e executado no terminal. Projeto final do Módulo 1 do Programadores do Amanhã, desenvolvido pelo **SQUAD**.
+API REST de pedidos de um marketplace, desenvolvida em JavaScript com Node.js, Express, PostgreSQL, Sequelize, Zod e JWT. Projeto final do Módulo 2 do Programadores do Amanhã, desenvolvido pela **Squad 3**, a partir do projeto original do Módulo 1.
 
 O MercadoÁgil registrava pedidos numa planilha e tinha sempre os mesmos problemas: cupom aplicado errado, pedido confirmado sem estoque, frete calculado "no olho", repasse errado para o vendedor, ninguém sabia quanto faturou e o CPF do cliente aparecia em qualquer tela. Este serviço resolve cada um deles com regras testadas.
 
-## Como rodar
+## Como rodar — MercadoÁgil 2.0
 
 Versão recomendada: Node.js 22 (LTS).
 
 ```bash
-git clone [https://github.com/BrunaStefany/mercadoagil](https://github.com/BrunaStefany/mercadoagil)
-cd mercadoagil
-npm install
-npm start
-
-```
-
-Ao abrir, o sistema carrega os dados de exemplo (`src/data/seed.js`) e mostra o menu principal:
-
-```text
-1. Clientes   2. Vendedores   3. Produtos   4. Cupons   5. Pedidos   6. Relatórios   0. Sair
-
-```
-
-Para rodar a suíte de testes automatizados (28 testes validando cálculo, estoque e LGPD):
-
-```bash
-npm test
-
-```
-
-### Roteiro rápido: o pedido de exemplo
-
-1. `5` (Pedidos), `1` (Criar pedido), ID ou CPF do cliente (ex: Ana Souza, CPF `12345678909`).
-2. `2` (Adicionar item): produto `1` (Mouse), quantidade `1`. Repita com o produto `4` (Livro de JavaScript), quantidade `1`.
-3. `3` (Aplicar cupom): `BEMVINDO10`. Repita com `PDA15`.
-4. `4` (Ver resumo): o total deve ser **R$ 193,00**.
-5. `5` (Confirmar pedido), `0` para voltar, `6` (Relatórios), `1` (Exibir relatório completo).
-
-## Banco de dados local — MercadoÁgil 2.0
-
-Copie o arquivo `.env.example` para `.env` e configure `DATABASE_URL`, `SEED_PASSWORD` e `JWT_SECRET`.
-Use um segredo de JWT com no mínimo 32 bytes.
-
-Instale as dependências:
-
-```bash
+git clone https://github.com/danielmoreiradev/mercadoagil-api.git
+cd mercadoagil-api
 npm ci
 ```
 
-Inicie o banco local:
+Copie `.env.example` para `.env` (Linux/macOS: `cp .env.example .env`; PowerShell: `Copy-Item .env.example .env`). Para o PGlite local, mantenha os valores de conexão do exemplo (porta 5544, DB_LOCAL=pglite, DB_SSL=false). Preencha JWT_SECRET com um segredo de pelo menos 32 bytes e SEED_PASSWORD com uma senha exclusiva de demonstração (mínimo 8 caracteres, máximo 72 bytes).
+
+No primeiro terminal, inicie o banco local:
 
 ```bash
 npm run db:start
 ```
 
-Em outro terminal, execute:
+Em outro terminal, na pasta do projeto:
 
 ```bash
 npm run db:migrate
@@ -69,19 +36,24 @@ npm run db:seed
 npm start
 ```
 
-Abra http://127.0.0.1:3000/docs para registrar e autenticar clientes e vendedores.
-O usuário admin é criado pelo seeder.
+Execute os seeders apenas uma vez em um banco vazio de desenvolvimento. O administrador é criado pelo seeder. Não versione .env nem pgdata.
 
-Execute os seeders apenas uma vez em um banco vazio.
-Utilize uma senha exclusiva para os dados de demonstração.
+Abra o [Swagger local](http://127.0.0.1:3000/docs). Para testar, com o banco local disponível, execute `npm test` em outro terminal. A validação de integração registrada na issue #21 em 13/12/2026 teve 148 testes aprovados.
 
-Não versione o arquivo .env nem a pasta pgdata.
+### Roteiro rápido pelo Swagger
 
-Para executar os testes:
+1. Autentique um cliente da região Nordeste em `POST /api/auth/login` e use o token no botão Authorize.
+2. Consulte os produtos em `GET /api/produtos`. Crie um pedido com uma unidade do Mouse (R$ 120,00) e uma do Livro de JavaScript (R$ 80,00), usando os IDs retornados e o corpo indicado no Swagger.
+3. Aplique BEMVINDO10 e PDA15 pelas operações de cupom do pedido.
+4. Confira o total de R$ 193,00 e confirme o pedido.
+5. Autentique-se como administrador para consultar os relatórios; como vendedor, consulte apenas o próprio repasse.
 
-```bash
-npm test
-```
+### Ambiente publicado
+
+- [API no Render](https://mercadoagil-api-0rwh.onrender.com)
+- [Swagger público](https://mercadoagil-api-0rwh.onrender.com/docs)
+
+O serviço usa PostgreSQL no Render e executa migrations antes de iniciar (`npm run db:migrate && npm start`). A carga inicial e a validação final em produção são acompanhadas na issue #23.
 
 ## Regras de negócio
 
@@ -159,7 +131,7 @@ Comissão total do marketplace: R$ 21,60
 
 ### Relatórios
 
-Consideram **somente pedidos confirmados**: faturamento total, quantidade de pedidos, ticket médio, total de descontos, tributos e comissões, faturamento por categoria (valor dos itens antes dos descontos), repasse por vendedor (bruto, comissão e valor a repassar) e top 3 produtos mais vendidos.
+Consideram **somente pedidos confirmados**: faturamento total, quantidade de pedidos, ticket médio, faturamento por categoria (valor dos itens antes dos descontos), repasse por vendedor (bruto, comissão e valor a repassar) e top 3 produtos mais vendidos.
 ## Modelagem do Banco de Dados e Normalização (3FN)
 
 ![Diagrama Entidade-Relacionamento - MercadoÁgil](docs/img/der-mercadoagil.png)
@@ -186,37 +158,43 @@ O banco de dados relacional do **MercadoÁgil 2.0** é composto por **10 tabelas
 1. **1FN:** Todos os atributos são atômicos e grupos repetitivos foram isolados nas tabelas `itens_pedido` e `pedidos_cupons`.
 2. **2FN:** Todos os atributos não-chave dependem integralmente da chave primária completa de suas respectivas tabelas (inclusive na tabela associativa `pedidos_cupons`).
 3. **3FN:** Eliminaram-se dependências transitivas separando entidades independentes:
-   * **`categorias` separada:** Evita a repetição de `aliquota_imposto` e `percentual_comissao` em cada produto.
+   * **`categorias` separada:** Evita a repetição de `aliquota` e `comissao` em cada produto.
    * **`regioes` separada:** Evita a duplicação de `frete_base` nos registros de clientes.
-   * **Preço histórico em `itens_pedido`:** O atributo `preco_unitario` registra o valor praticado no momento da compra, impedindo que futuras alterações em `produtos.preco_atual` alterem pedidos já fechados.
+   * **Preço histórico em `itens_pedido`:** O atributo `preco_unitario` registra o valor praticado no momento da compra, impedindo que futuras alterações em `produtos.preco` alterem pedidos já fechados.
 
 ## Estrutura de pastas
 
 ```text
 .
-├── index.js                  # ponto de entrada: abre o menu
-├── package.json              # "type": "module"
+├── config/             # configuração do Sequelize CLI
+├── migrations/         # criação e evolução das tabelas
+├── seeders/            # dados iniciais
 ├── src/
-│   ├── cli/                  # menus e interação com o usuário
-│   ├── config/               # regras de negócio centralizadas
-│   ├── data/                 # seed.js e seedCupons.js
-│   ├── models/               # Cliente, Vendedor, Produto, CupomDesconto, Estoque, Pedido
-│   ├── schemas/              # validações estruturadas com Zod
-│   ├── services/             # Marketplace.js e relatorios.js
-│   └── tests/                # testes automatizados com npm test
-└── docs/
-    └── img/                  # prints e recursos visuais do projeto
-
+│   ├── index.js        # inicialização do servidor
+│   ├── app.js          # configuração do Express
+│   ├── config/         # configurações
+│   ├── controllers/    # requisições e respostas HTTP
+│   ├── middlewares/    # autenticação, autorização e validação
+│   ├── models/         # modelos Sequelize
+│   ├── repositories/   # acesso aos dados
+│   ├── routes/         # rotas da API
+│   ├── schemas/        # validações Zod
+│   ├── services/       # regras de negócio
+│   ├── swagger/        # documentação OpenAPI
+│   ├── tests/          # testes automatizados
+│   ├── cli/            # legado do M1
+│   └── data/           # dados do projeto original
+└── docs/               # DER, consultas SQL e documentação
 ```
 
-## Decisões do squad
+## Decisões da squad
 
-* **O menu só lê e mostra.** Quem decide é o `Marketplace` e as classes. As regras de negócio não se espalham pelas telas.
-* **Toda resposta padronizada.** Nenhum dado inválido ou erro inesperado derruba o programa. As mensagens são amigáveis e em português.
-* **Encapsulamento e Transacionalidade.** Estoque e status do pedido só mudam por métodos seguros (`confirmar()`, `cancelar()`), garantindo a regra "tudo ou nada".
-* **Privacidade e LGPD.** O CPF é validado estritamente no cadastro, mas é omitido (`undefined`) em listagens e buscas públicas.
-* **Testes Automatizados.** Suíte robusta construída com o executor nativo do Node.js (`node:test`), cobrindo cálculos, integridade de estoque e proteção de dados.
-
+* Separação entre rotas, controllers, services e repositories.
+* Validação com Zod e respostas de erro padronizadas.
+* Autenticação JWT e autorização por perfil e propriedade dos recursos.
+* Transações no PostgreSQL para confirmação e cancelamento de pedidos, preservando a integridade do estoque.
+* Senhas protegidas por hash e CPF omitido das respostas.
+* Testes automatizados com node:test.
 
 ## Créditos e responsabilidades
 
@@ -245,7 +223,9 @@ O MercadoÁgil 2.0 é uma evolução do projeto desenvolvido no Módulo 1 do Pro
 | **Allen Lee** | Gerenciamento de cupons pela API (`POST`, `GET` e `DELETE` em `/api/cupons`, só para admin) com Sequelize, testes de aceite e documentação Swagger das rotas de cupom. |
 | **Maria Vitória Espínola Carneiro** | Organização dos créditos e responsabilidades, atualização das instruções do README e revisão da documentação da API e do Swagger. |
 
-## Prints do Terminal
+## Histórico do Módulo 1 — prints do terminal
+
+As imagens abaixo registram a versão original do projeto, não a interface atual da API.
 
 **Menu Principal:**
 
@@ -265,8 +245,11 @@ O MercadoÁgil 2.0 é uma evolução do projeto desenvolvido no Módulo 1 do Pro
 
 ## Links
 
-* Repositório: https://github.com/BrunaStefany/mercadoagil
-* Post no LinkedIn:https://lnkd.in/p/deWfCyUZ
+* Repositório da Squad 3: https://github.com/danielmoreiradev/mercadoagil-api
+* API: https://mercadoagil-api-0rwh.onrender.com
+* Swagger: https://mercadoagil-api-0rwh.onrender.com/docs
+* Repositório original (M1): https://github.com/BrunaStefany/mercadoagil
+* Post no LinkedIn do projeto original: https://lnkd.in/p/deWfCyUZ
 
 ## Licença
 
