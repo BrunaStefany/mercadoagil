@@ -10,7 +10,6 @@
 //
 // Respostas: { ok: true, dados } ou { ok: false, erros, motivo }.
 // motivo -> HTTP (no controller): validacao 400 | proibido 403 | nao_encontrado 404 | conflito 409
-import { CupomModel } from '../models/index.js';
 import * as repositorio from '../repositories/pedidosRepository.js';
 import { calcularPedido } from './pedidosCalculo.js';
 import { calcularComissoes, calcularTributos } from './calculos.js';
@@ -130,8 +129,7 @@ export async function consultarPedido(usuario, pedidoId) {
 
 /**
  * Aplica um cupom ao pedido aberto do próprio cliente.
- * Antes de gravar, simula o pedido com o cupom novo na classe Pedido, que confere:
- * vencimento, valor mínimo, limite de 2, repetição, cumulatividade e teto de 30%.
+ * A combinação é validada na transação que grava o vínculo, com o pedido bloqueado.
  */
 export async function aplicarCupom(usuario, pedidoId, codigo) {
   const carga = await carregar(usuario, pedidoId, { exigirDono: true });
@@ -141,13 +139,7 @@ export async function aplicarCupom(usuario, pedidoId, codigo) {
     return falha('conflito', `O pedido está ${pedido.status} e não aceita cupons.`);
   }
 
-  const cupom = await CupomModel.findOne({ where: { codigo } });
-  if (!cupom) return falha('nao_encontrado', `Cupom ${codigo} não encontrado.`);
-
-  const simulacao = calcularPedido({ ...pedido, cupons: [...pedido.cupons, repositorio.cupomParaObjeto(cupom)] });
-  if (!simulacao.ok) return falha('conflito', ...simulacao.erros);
-
-  const vinculo = await repositorio.vincularCupom(pedido.id, cupom.id);
+  const vinculo = await repositorio.vincularCupom(pedido.id, codigo);
   return vinculo.ok ? { ok: true, dados: paraResposta(vinculo.dados) } : vinculo;
 }
 
@@ -165,10 +157,9 @@ const transicaoInvalida = (de, para) =>
 /**
  * Confirma o pedido do próprio cliente.
  *   1. confere dono e status (só "aberto" pode ser confirmado);
- *   2. recalcula tudo pela classe Pedido, revalidando os cupons (um cupom pode
- *      ter vencido depois de aplicado);
- *   3. o repositório confere o estoque de TODOS os itens, dá baixa e grava os
- *      valores numa única transação. Se faltar qualquer item, nada muda.
+ *   2. com o pedido bloqueado, relê os itens e cupons e recalcula pela classe Pedido;
+ *   3. confere o estoque de TODOS os itens, dá baixa e grava os valores na mesma
+ *      transação. Se faltar qualquer item, nada muda.
  */
 export async function confirmarPedido(usuario, pedidoId) {
   const carga = await carregar(usuario, pedidoId, { exigirDono: true });
@@ -176,17 +167,7 @@ export async function confirmarPedido(usuario, pedidoId) {
   const pedido = carga.dados;
   if (!podeMudarStatus(pedido.status, 'confirmado')) return transicaoInvalida(pedido.status, 'confirmado');
 
-  const calculo = calcularPedido(pedido);
-  if (!calculo.ok) return falha('conflito', ...calculo.erros);
-
-  const { subtotal, descontoTotal, frete, total, descontosPorCupom } = calculo.dados;
-  const confirmacao = await repositorio.confirmarPedido(pedido.id, {
-    subtotal,
-    descontos: descontoTotal,
-    frete,
-    total,
-    descontosPorCupom,
-  });
+  const confirmacao = await repositorio.confirmarPedido(pedido.id);
   return confirmacao.ok ? { ok: true, dados: paraResposta(confirmacao.dados) } : confirmacao;
 }
 

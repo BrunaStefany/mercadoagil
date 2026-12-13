@@ -22,14 +22,6 @@ let calcularPedido;
 
 const estoqueDe = async (produtoId) => (await banco.ProdutoModel.findByPk(produtoId)).estoque;
 
-// Calcula pela classe Pedido e confirma no banco (o fluxo que o serviço da #20 vai usar).
-async function calcularEConfirmar(pedidoId) {
-  const calculo = calcularPedido(await repo.buscarPedido(pedidoId));
-  assert.equal(calculo.ok, true, calculo.erros?.join(' '));
-  const { subtotal, descontoTotal, frete, total, descontosPorCupom } = calculo.dados;
-  return repo.confirmarPedido(pedidoId, { subtotal, descontos: descontoTotal, frete, total, descontosPorCupom });
-}
-
 before(async () => {
   banco = await subirBancoDeTeste();
   repo = await import('../repositories/pedidosRepository.js');
@@ -61,7 +53,7 @@ describe('Migrations e relacionamentos', () => {
 
   test('associações recuperam cliente, itens, produtos e cupons do pedido', async () => {
     const criado = await repo.criarPedido({ clienteId: ANA, itens: [{ produtoId: MOUSE, quantidade: 1 }] });
-    await repo.vincularCupom(criado.dados.id, BEMVINDO10);
+    await repo.vincularCupom(criado.dados.id, 'BEMVINDO10');
 
     const pedido = await banco.PedidoModel.findByPk(criado.dados.id, {
       include: ['cliente', { association: 'itens', include: ['produto'] }, 'cupons'],
@@ -85,15 +77,16 @@ describe('Migrations e relacionamentos', () => {
       banco.sequelize.query(`UPDATE itens_pedido SET quantidade = 0 WHERE pedido_id = ${id}`),
       /itens_pedido_quantidade_positiva/
     );
-    await repo.vincularCupom(id, BEMVINDO10);
-    const repetido = await repo.vincularCupom(id, BEMVINDO10);
-    assert.equal(repetido.ok, false);
-    assert.match(repetido.erros[0], /já foi aplicado/);
+    await repo.vincularCupom(id, 'BEMVINDO10');
+    await assert.rejects(
+      banco.PedidoCupomModel.create({ pedido_id: id, cupom_id: BEMVINDO10 }),
+      { name: 'SequelizeUniqueConstraintError' }
+    );
   });
 
   test('chaves estrangeiras: cupom usado e produto vendido não podem ser apagados', async () => {
     const criado = await repo.criarPedido({ clienteId: ANA, itens: [{ produtoId: MOUSE, quantidade: 1 }] });
-    await repo.vincularCupom(criado.dados.id, PDA15);
+    await repo.vincularCupom(criado.dados.id, 'PDA15');
 
     await assert.rejects(banco.CupomModel.destroy({ where: { id: PDA15 } }), /foreign key/i);
     await assert.rejects(banco.ProdutoModel.destroy({ where: { id: MOUSE } }), /foreign key/i);
@@ -135,8 +128,47 @@ describe('Preço da compra', () => {
   });
 });
 
+describe('Validação da combinação de cupons no banco', () => {
+  test('terceiro cupom cumulativo é recusado sem gravar o vínculo', async () => {
+    const extra = await banco.CupomModel.create({
+      codigo: 'CUMULATIVO-TESTE',
+      tipo: 'fixo',
+      valor: 5,
+      valido_ate: new Date(Date.now() + 86_400_000),
+      valor_minimo_pedido: 0,
+      cumulativo: true,
+      ativo: true,
+    });
+    const criado = await repo.criarPedido({ clienteId: ANA, itens: [{ produtoId: MOUSE, quantidade: 1 }] });
+    const id = criado.dados.id;
+    assert.equal((await repo.vincularCupom(id, 'BEMVINDO10')).ok, true);
+    assert.equal((await repo.vincularCupom(id, 'PDA15')).ok, true);
+
+    const recusado = await repo.vincularCupom(id, extra.codigo);
+    assert.equal(recusado.motivo, 'conflito');
+    assert.match(recusado.erros.join(' '), /Máximo de 2 cupons/);
+    assert.equal(await banco.PedidoCupomModel.count({ where: { pedido_id: id } }), 2);
+    assert.equal(await banco.PedidoCupomModel.count({ where: { pedido_id: id, cupom_id: extra.id } }), 0);
+  });
+
+  test('cupom exclusivo permanece sozinho e não se junta a outro cupom', async () => {
+    for (const [primeiro, segundo] of [['FRETEZERO', 'BEMVINDO10'], ['BEMVINDO10', 'FRETEZERO']]) {
+      const criado = await repo.criarPedido({ clienteId: ANA, itens: [{ produtoId: MOUSE, quantidade: 1 }] });
+      const id = criado.dados.id;
+      assert.equal((await repo.vincularCupom(id, primeiro)).ok, true);
+      const recusado = await repo.vincularCupom(id, segundo);
+      assert.equal(recusado.motivo, 'conflito');
+      assert.match(recusado.erros.join(' '), /não é cumulativo/);
+
+      const pedido = await repo.buscarPedido(id);
+      assert.deepEqual(pedido.cupons.map(({ codigo }) => codigo), [primeiro]);
+      assert.deepEqual([pedido.status, pedido.subtotal, pedido.descontos, pedido.frete, pedido.total], ['aberto', 0, 0, 0, 0]);
+    }
+  });
+});
+
 describe('Confirmação e cancelamento no banco', () => {
-  test('pedido de R$ 193,00: valores, descontos por cupom e baixa no estoque', async () => {
+  test('pedido de R$ 193,00: valores, descontos por cupom e baixa no estoque', async (contexto) => {
     const mouseAntes = await estoqueDe(MOUSE);
     const livroAntes = await estoqueDe(LIVRO_JS);
 
@@ -144,8 +176,26 @@ describe('Confirmação e cancelamento no banco', () => {
       clienteId: ANA,
       itens: [{ produtoId: MOUSE, quantidade: 1 }, { produtoId: LIVRO_JS, quantidade: 1 }],
     });
-    await repo.vincularCupom(criado.dados.id, BEMVINDO10);
-    await repo.vincularCupom(criado.dados.id, PDA15);
+    const consultas = contexto.mock.method(banco.PedidoModel, 'findByPk');
+    const buscaCupom = contexto.mock.method(banco.CupomModel, 'findOne');
+    const gravacaoCupom = contexto.mock.method(banco.PedidoCupomModel, 'create');
+
+    function conferirLeituraBloqueada(inicio) {
+      const [bloqueio, leitura] = consultas.mock.calls.slice(inicio);
+      const opcoes = bloqueio.arguments[1];
+      assert.equal(opcoes.lock, opcoes.transaction.LOCK.UPDATE);
+      assert.equal(leitura.arguments[1].transaction, opcoes.transaction);
+      assert.ok(leitura.arguments[1].include.some(({ as }) => as === 'vinculosCupons'));
+      return opcoes.transaction;
+    }
+
+    for (const codigo of ['BEMVINDO10', 'PDA15']) {
+      const inicio = consultas.mock.calls.length;
+      assert.equal((await repo.vincularCupom(criado.dados.id, codigo)).ok, true);
+      const transacao = conferirLeituraBloqueada(inicio);
+      assert.equal(buscaCupom.mock.calls.at(-1).arguments[0].transaction, transacao);
+      assert.equal(gravacaoCupom.mock.calls.at(-1).arguments[1].transaction, transacao);
+    }
 
     const calculo = calcularPedido(await repo.buscarPedido(criado.dados.id));
     assert.equal(calculo.dados.tributosAproximados, 14.4);
@@ -155,8 +205,14 @@ describe('Confirmação e cancelamento no banco', () => {
       [{ vendedorId: 1, valorRepasse: 110.4 }, { vendedorId: 2, valorRepasse: 68 }]
     );
 
-    const confirmado = await calcularEConfirmar(criado.dados.id);
+    const inicio = consultas.mock.calls.length;
+    const consultaEstoque = contexto.mock.method(banco.ProdutoModel, 'findAll');
+    const confirmado = await repo.confirmarPedido(criado.dados.id);
     assert.equal(confirmado.ok, true);
+    const transacao = conferirLeituraBloqueada(inicio);
+    assert.ok(consultaEstoque.mock.calls.some(({ arguments: [opcoes] }) =>
+      opcoes.transaction === transacao && opcoes.lock === transacao.LOCK.UPDATE
+    ));
     const pedido = confirmado.dados;
     assert.equal(pedido.status, 'confirmado');
     assert.equal(pedido.subtotal, 200);
@@ -180,7 +236,7 @@ describe('Confirmação e cancelamento no banco', () => {
       clienteId: ANA,
       itens: [{ produtoId: MOUSE, quantidade: 1 }, { produtoId: LIVRO_JS, quantidade: 50 }, { produtoId: 7, quantidade: 40 }],
     });
-    const confirmacao = await calcularEConfirmar(criado.dados.id);
+    const confirmacao = await repo.confirmarPedido(criado.dados.id);
 
     assert.equal(confirmacao.ok, false);
     assert.equal(confirmacao.motivo, 'conflito');
@@ -196,7 +252,7 @@ describe('Confirmação e cancelamento no banco', () => {
   test('devolução: cancelar pedido confirmado devolve o estoque uma única vez', async () => {
     const livroAntes = await estoqueDe(LIVRO_JS);
     const criado = await repo.criarPedido({ clienteId: ANA, itens: [{ produtoId: LIVRO_JS, quantidade: 3 }] });
-    await calcularEConfirmar(criado.dados.id);
+    await repo.confirmarPedido(criado.dados.id);
     assert.equal(await estoqueDe(LIVRO_JS), livroAntes - 3);
 
     const cancelado = await repo.cancelarPedido(criado.dados.id);
@@ -221,12 +277,12 @@ describe('Confirmação e cancelamento no banco', () => {
 
   test('pedido que não está aberto não aceita item, cupom nem nova confirmação', async () => {
     const criado = await repo.criarPedido({ clienteId: ANA, itens: [{ produtoId: MOUSE, quantidade: 1 }] });
-    await calcularEConfirmar(criado.dados.id);
+    await repo.confirmarPedido(criado.dados.id);
     const { id } = criado.dados;
 
     assert.equal((await repo.adicionarItem(id, { produtoId: LIVRO_JS, quantidade: 1 })).motivo, 'conflito');
-    assert.equal((await repo.vincularCupom(id, BEMVINDO10)).motivo, 'conflito');
-    assert.equal((await repo.confirmarPedido(id, { subtotal: 0, descontos: 0, frete: 0, total: 0 })).motivo, 'conflito');
+    assert.equal((await repo.vincularCupom(id, 'BEMVINDO10')).motivo, 'conflito');
+    assert.equal((await repo.confirmarPedido(id)).motivo, 'conflito');
   });
 
   test('lista pedidos por cliente e por status', async () => {

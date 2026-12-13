@@ -12,6 +12,7 @@
 // Respostas no padrão do projeto: { ok: true, dados } ou { ok: false, erros, motivo }.
 // motivo: validacao (400) | nao_encontrado (404) | conflito (409).
 import { UniqueConstraintError } from 'sequelize';
+import { calcularPedido } from '../services/pedidosCalculo.js';
 import {
   sequelize,
   CategoriaModel,
@@ -57,7 +58,7 @@ const ORDEM_COMPLETA = [
   [{ model: PedidoCupomModel, as: 'vinculosCupons' }, 'cupom_id', 'ASC'],
 ];
 
-// Cupom do Sequelize -> objeto simples (usado aqui e pelo pedidosService).
+// Cupom do Sequelize -> objeto simples para o cálculo do pedido.
 export const cupomParaObjeto = (cupom) => ({
   id: Number(cupom.id),
   codigo: cupom.codigo,
@@ -208,17 +209,23 @@ export async function adicionarItem(pedidoId, { produtoId, quantidade }) {
   return resultado.ok ? { ok: true, dados: await buscarPedido(pedidoId) } : resultado;
 }
 
-// Liga o cupom ao pedido. As regras do cupom (vencido, mínimo, limite de 2...)
-// são conferidas ANTES pela classe Pedido; aqui só se grava o vínculo.
-export async function vincularCupom(pedidoId, cupomId) {
+// Valida a combinação atual e grava o vínculo com o pedido bloqueado.
+export async function vincularCupom(pedidoId, codigo) {
   const resultado = await sequelize.transaction(async (transaction) => {
     const pedido = await travarPedido(pedidoId, transaction);
     if (!pedido) return falha('nao_encontrado', 'Pedido não encontrado.');
     const bloqueio = exigirAberto(pedido);
     if (bloqueio) return bloqueio;
 
+    const atual = await buscarPedido(pedidoId, { transaction });
+    const cupom = await CupomModel.findOne({ where: { codigo }, transaction });
+    if (!cupom) return falha('nao_encontrado', `Cupom ${codigo} não encontrado.`);
+
+    const simulacao = calcularPedido({ ...atual, cupons: [...atual.cupons, cupomParaObjeto(cupom)] });
+    if (!simulacao.ok) return falha('conflito', ...simulacao.erros);
+
     try {
-      await PedidoCupomModel.create({ pedido_id: pedidoId, cupom_id: cupomId }, { transaction });
+      await PedidoCupomModel.create({ pedido_id: pedidoId, cupom_id: cupom.id }, { transaction });
     } catch (erro) {
       if (erro instanceof UniqueConstraintError) return falha('conflito', 'Este cupom já foi aplicado ao pedido.');
       throw erro;
@@ -235,16 +242,13 @@ export async function vincularCupom(pedidoId, cupomId) {
 /**
  * Confirma o pedido numa única transação:
  *   1. trava o pedido e confere se está aberto;
- *   2. trava os produtos (em ordem de id, para evitar deadlock) e confere o
+ *   2. relê os itens e cupons e calcula os valores enquanto mantém o bloqueio;
+ *   3. trava os produtos (em ordem de id, para evitar deadlock) e confere o
  *      estoque de TODOS os itens. Se faltar qualquer um, lista todas as faltas
  *      e não altera nada;
- *   3. dá baixa no estoque, grava os valores calculados e o desconto de cada cupom.
- *
- * @param {number} pedidoId
- * @param {{ subtotal, descontos, frete, total, descontosPorCupom?: {codigo, valor}[] }} valores
- *        calculados pela classe Pedido (services/pedidosCalculo.js)
+ *   4. dá baixa no estoque, grava os valores calculados e o desconto de cada cupom.
  */
-export async function confirmarPedido(pedidoId, { subtotal, descontos, frete, total, descontosPorCupom = [] }) {
+export async function confirmarPedido(pedidoId) {
   const resultado = await sequelize.transaction(async (transaction) => {
     const pedido = await travarPedido(pedidoId, transaction);
     if (!pedido) return falha('nao_encontrado', 'Pedido não encontrado.');
@@ -252,10 +256,14 @@ export async function confirmarPedido(pedidoId, { subtotal, descontos, frete, to
       return falha('conflito', `O pedido está ${pedido.status} e não pode ser confirmado.`);
     }
 
-    const itens = await ItemPedidoModel.findAll({ where: { pedido_id: pedidoId }, transaction });
-    if (itens.length === 0) return falha('validacao', 'Não dá para confirmar um pedido sem itens.');
+    const atual = await buscarPedido(pedidoId, { transaction });
+    if (atual.itens.length === 0) return falha('validacao', 'Não dá para confirmar um pedido sem itens.');
 
-    const quantidades = agruparPorProduto(itens.map((i) => ({ produtoId: i.produto_id, quantidade: i.quantidade })));
+    const calculo = calcularPedido(atual);
+    if (!calculo.ok) return falha('conflito', ...calculo.erros);
+    const { subtotal, descontoTotal: descontos, frete, total, descontosPorCupom } = calculo.dados;
+
+    const quantidades = agruparPorProduto(atual.itens);
     const produtos = await ProdutoModel.findAll({
       where: { id: [...quantidades.keys()] },
       order: [['id', 'ASC']],
