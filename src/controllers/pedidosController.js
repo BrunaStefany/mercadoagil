@@ -1,5 +1,5 @@
 // Controller de pedidos: traduz a resposta do serviço em HTTP.
-// Mantém o formato dos middlewares da API: { ok, dados } ou { ok: false, erros }.
+// Responde com { ok, dados } no sucesso e { erros } na falha.
 import * as servico from '../services/pedidosService.js';
 import { filtroPedidosSchema } from '../schemas/pedidoSchema.js';
 
@@ -13,15 +13,15 @@ const STATUS_POR_MOTIVO = {
 // `motivo` é interno: decide o status e não vai no corpo.
 function enviar(res, resultado, statusSucesso = 200) {
   if (resultado.ok) return res.status(statusSucesso).json(resultado);
-  const { motivo, ...corpo } = resultado;
-  return res.status(STATUS_POR_MOTIVO[motivo] ?? 400).json(corpo);
+  const { motivo, erros } = resultado;
+  return res.status(STATUS_POR_MOTIVO[motivo] ?? 400).json({ erros });
 }
 
 export async function listar(req, res) {
   // req.query é somente leitura no Express 5: valida aqui em vez do middleware validar.
   const filtro = filtroPedidosSchema.safeParse(req.query);
   if (!filtro.success) {
-    return res.status(400).json({ ok: false, erros: filtro.error.issues.map(({ message }) => message) });
+    return res.status(400).json({ erros: filtro.error.issues.map(({ message }) => message) });
   }
   return enviar(res, await servico.listarPedidos(req.usuario, filtro.data));
 }

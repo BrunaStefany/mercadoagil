@@ -67,10 +67,9 @@ import { criarControladorCupons } from '../controllers/cupons.js';
  *           example: true
  *     ErroCupom:
  *       type: object
+ *       required: [erros]
+ *       additionalProperties: false
  *       properties:
- *         ok:
- *           type: boolean
- *           example: false
  *         erros:
  *           type: array
  *           items:
@@ -154,6 +153,7 @@ export function criarRotasCupons(controlador = criarControladorCupons()) {
    *         description: Sem papel admin
    *       404:
    *         description: Cupom não encontrado
+   *         content: { application/json: { schema: { $ref: '#/components/schemas/ErroCupom' } } }
    */
   router.get('/:id', controlador.obter);
 
@@ -191,6 +191,7 @@ export function criarRotasCupons(controlador = criarControladorCupons()) {
    *         description: Sem papel admin
    *       409:
    *         description: Já existe cupom com esse código
+   *         content: { application/json: { schema: { $ref: '#/components/schemas/ErroCupom' } } }
    */
   router.post('/', controlador.criar);
 
@@ -219,20 +220,23 @@ export function criarRotasCupons(controlador = criarControladorCupons()) {
    *                 dados: { $ref: '#/components/schemas/Cupom' }
    *       400:
    *         description: Id inválido
+   *         content: { application/json: { schema: { $ref: '#/components/schemas/ErroCupom' } } }
    *       401:
    *         description: Sem login
    *       403:
    *         description: Sem papel admin
    *       404:
    *         description: Cupom não encontrado
+   *         content: { application/json: { schema: { $ref: '#/components/schemas/ErroCupom' } } }
    *       409:
    *         description: Cupom já usado em pedido
+   *         content: { application/json: { schema: { $ref: '#/components/schemas/ErroCupom' } } }
    */
   router.delete('/:id', controlador.excluir);
 
   // PUT e outros métodos não fazem parte desta entrega
   router.use((req, res) =>
-    res.status(405).json({ ok: false, erros: ['Método não permitido para este recurso.'] })
+    res.status(405).json({ erros: ['Método não permitido para este recurso.'] })
   );
 
   return router;

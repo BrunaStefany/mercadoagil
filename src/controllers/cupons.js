@@ -7,13 +7,16 @@ import { criarCupomSchema, idCupomSchema } from '../schemas/cupons.js';
 // com o banco ao importar app.js. Assim o app (Swagger, legado, testes) sobe sem banco.
 const carregarRepositorio = () => import('../repositories/cuponsRepository.js');
 
-const erroValidacao = (res, erros) => res.status(400).json({ ok: false, erros });
+const erroValidacao = (res, erros) => res.status(400).json({ erros });
 
 // motivo do repositório -> status HTTP
 const STATUS = { validacao: 400, nao_encontrado: 404, conflito: 409 };
 
-const responder = (res, resultado, sucesso = 200) =>
-  res.status(resultado.ok ? sucesso : STATUS[resultado.motivo] ?? 400).json(resultado);
+const responder = (res, resultado, sucesso = 200) => {
+  if (resultado.ok) return res.status(sucesso).json(resultado);
+  const { motivo, erros } = resultado;
+  return res.status(STATUS[motivo] ?? 400).json({ erros });
+};
 
 export function criarControladorCupons() {
   return {

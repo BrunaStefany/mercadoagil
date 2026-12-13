@@ -59,6 +59,18 @@ test('Gera a documentação OpenAPI com suporte a JWT', () => {
   assert.equal(seguranca.bearerFormat, 'JWT');
 });
 
+test('Documenta o corpo de erro padrão em pedidos e cupons', () => {
+  for (const nome of ['Erro', 'ErroCupom']) {
+    const schema = documentoSwagger.components.schemas[nome];
+    assert.deepEqual(schema.required, ['erros']);
+    assert.equal(schema.additionalProperties, false);
+    assert.deepEqual(schema.properties, { erros: { type: 'array', items: { type: 'string' } } });
+  }
+
+  const confirmacao = documentoSwagger.paths['/api/pedidos/{id}/confirmar'].post;
+  assert.deepEqual(Object.keys(confirmacao.responses[409].content['application/json'].example), ['erros']);
+});
+
 test('Mantém a API funcionando após integrar o Swagger', async () => {
   const resposta = await fetch(`${base}/`);
 

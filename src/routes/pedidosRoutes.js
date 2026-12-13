@@ -17,7 +17,7 @@ import * as controlador from '../controllers/pedidosController.js';
 import { aplicarCupomSchema, criarPedidoSchema, idPedidoSchema } from '../schemas/pedidoSchema.js';
 
 function metodoNaoPermitido(req, res) {
-  return res.status(405).json({ ok: false, erros: ['Método não permitido para esta rota de pedidos.'] });
+  return res.status(405).json({ erros: ['Método não permitido para esta rota de pedidos.'] });
 }
 
 /**
@@ -86,8 +86,9 @@ function metodoNaoPermitido(req, res) {
  *         dados: { $ref: '#/components/schemas/Pedido' }
  *     Erro:
  *       type: object
+ *       required: [erros]
+ *       additionalProperties: false
  *       properties:
- *         ok: { type: boolean, example: false }
  *         erros: { type: array, items: { type: string } }
  *   responses:
  *     NaoAutenticado:
@@ -247,7 +248,6 @@ export function criarRotasPedidos() {
    *           application/json:
    *             schema: { $ref: '#/components/schemas/Erro' }
    *             example:
-   *               ok: false
    *               erros: ['Estoque insuficiente: Livro de JavaScript (pedido 50, disponível 10)']
    */
   rotas.post('/:id/confirmar', autorizar('cliente'), validarId, controlador.confirmar);
